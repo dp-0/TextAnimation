@@ -31,6 +31,18 @@ class SavedPresetsTest {
         assertEquals(listOf("zoom", "zoom"), applied.acts.map { it.animationId })
         assertEquals(4000, applied.durationMs)
     }
+    @Test fun deletesWhatIsAskedOnly() = runBlocking {
+        val store = PreferenceDataStoreFactory.create(scope = scope) { File(folder.root, "d.preferences_pb") }
+        val library = Library(store)
+        for (name in listOf("a", "b")) {
+            library.savePreset(SavedPreset(name, buildSpec(name)!!))
+            library.addRecent(RecentClip(name, buildSpec(name)!!))
+        }
+        library.deletePreset("a")
+        library.removeRecent("b")
+        assertEquals(listOf("b"), library.presets.first().map { it.name })
+        assertEquals(listOf("a"), library.recents.first().map { it.text })
+    }
     @Test fun keepsTenRecents() = runBlocking {
         val store = PreferenceDataStoreFactory.create(scope = scope) { File(folder.root, "l.preferences_pb") }
         val library = Library(store)

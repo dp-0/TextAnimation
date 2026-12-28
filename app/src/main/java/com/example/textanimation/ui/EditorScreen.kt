@@ -8,23 +8,24 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -55,8 +57,6 @@ private val SWATCHES = listOf(
     "#FFFFFF", "#000000", "#F44336", "#FF9800", "#FFEB3B",
     "#4CAF50", "#00BCD4", "#2196F3", "#9C27B0", "#E91E63",
 )
-
-private fun String.label() = lowercase().replaceFirstChar { it.uppercase() }
 
 @Composable
 fun EditorScreen(model: EditorViewModel) {
@@ -95,74 +95,76 @@ fun EditorScreen(model: EditorViewModel) {
         }
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp)) {
-        val wide = maxWidth > maxHeight
-        val panel: @Composable (Modifier) -> Unit = { modifier ->
-            Column(modifier) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = model::close) { Text("Back") }
-                    TextButton(onClick = model::undo, enabled = state.past.isNotEmpty()) { Text("Undo") }
-                    TextButton(onClick = model::redo, enabled = state.future.isNotEmpty()) { Text("Redo") }
-                }
-                if (spec.hasHiddenText) {
-                    Text("Text and background are the same color", color = MaterialTheme.colorScheme.error)
-                }
+    Scaffold(
+        topBar = {
+            TopBar("Edit", onBack = model::close) {
+                SymbolButton("↶", "Undo", enabled = state.past.isNotEmpty(), onClick = model::undo)
+                SymbolButton("↷", "Redo", enabled = state.future.isNotEmpty(), onClick = model::redo)
+                TextButton(onClick = { naming = true }) { Text("Save template") }
+            }
+        },
+        bottomBar = {
+            Column(
+                Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-
-                when (val step = export) {
-                    ExportUi.Idle -> Unit
-                    ExportUi.Ad -> Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Preparing export…")
-                        TextButton(onClick = model::cancelExport) { Text("Cancel") }
+                ExportStatus(export, onCancel = model::cancelExport, onSave = ::pickDestination)
+                Button(
+                    onClick = { exporting = true },
+                    enabled = export != ExportUi.Ad && export !is ExportUi.Rendering,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Export") }
+            }
+        },
+    ) { inner ->
+        BoxWithConstraints(Modifier.fillMaxSize().padding(inner).padding(horizontal = 16.dp)) {
+            val wide = maxWidth > maxHeight
+            val preview: @Composable (Modifier) -> Unit = { modifier ->
+                Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Preview(spec, size, onLetterTap = { tapped = it })
                     }
-                    is ExportUi.Rendering -> Column {
-                        LinearProgressIndicator(progress = { step.progress }, modifier = Modifier.fillMaxWidth())
-                        TextButton(onClick = model::cancelExport) { Text("Cancel") }
-                    }
-                    is ExportUi.ReadyToSave -> Button(onClick = { pickDestination(step) }) { Text("Save file") }
-                    is ExportUi.Error -> Text(step.message, color = MaterialTheme.colorScheme.error)
-                    ExportUi.Saved -> Text("Saved")
-                }
-
-                Column(
-                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text("Tap a letter in the preview to change how it moves")
-                    CommitSlider("Duration: %.1f s".format(spec.durationMs / 1000f), spec.durationMs.toFloat(), 1000f..10_000f) {
-                        model.edit(spec.withDuration(it.toLong()))
-                    }
-                    CommitSlider("Text size", style.sizeFraction.toFloat(), 0.04f..0.4f) {
-                        model.edit(spec.withStyle(style.copy(sizeFraction = it.toDouble())))
-                    }
-                    CommitSlider("Position left to right", style.positionX.toFloat(), 0f..1f) {
-                        model.edit(spec.withStyle(style.copy(positionX = it.toDouble())))
-                    }
-                    CommitSlider("Position top to bottom", style.positionY.toFloat(), 0f..1f) {
-                        model.edit(spec.withStyle(style.copy(positionY = it.toDouble())))
-                    }
-                    Swatches("Text color", style.color) { model.edit(spec.withStyle(style.copy(color = it))) }
-                    Swatches("Background", style.background) { model.edit(spec.withStyle(style.copy(background = it))) }
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { naming = true }) { Text("Save as preset") }
-                    Button(
-                        onClick = { exporting = true },
-                        enabled = export != ExportUi.Ad && export !is ExportUi.Rendering,
-                    ) { Text("Export") }
+                    Text("Tap a letter to change how it moves", Modifier.padding(8.dp))
                 }
             }
-        }
-        if (wide) {
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) { Preview(spec, size, onLetterTap = { tapped = it }) }
-                panel(Modifier.weight(1f).fillMaxHeight())
+            val controls: @Composable (Modifier) -> Unit = { modifier ->
+                Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (spec.hasHiddenText) {
+                        Text("Text and background are the same color", color = MaterialTheme.colorScheme.error)
+                    }
+                    Section("Timing") {
+                        CommitSlider("Length: %.1f s".format(spec.durationMs / 1000f), spec.durationMs.toFloat(), 1000f..10_000f) {
+                            model.edit(spec.withDuration(it.toLong()))
+                        }
+                    }
+                    Section("Colors") {
+                        Swatches("Text", style.color) { model.edit(spec.withStyle(style.copy(color = it))) }
+                        Swatches("Background", style.background) { model.edit(spec.withStyle(style.copy(background = it))) }
+                    }
+                    Section("Size and position") {
+                        CommitSlider("Text size", style.sizeFraction.toFloat(), 0.04f..0.4f) {
+                            model.edit(spec.withStyle(style.copy(sizeFraction = it.toDouble())))
+                        }
+                        CommitSlider("Left to right", style.positionX.toFloat(), 0f..1f) {
+                            model.edit(spec.withStyle(style.copy(positionX = it.toDouble())))
+                        }
+                        CommitSlider("Top to bottom", style.positionY.toFloat(), 0f..1f) {
+                            model.edit(spec.withStyle(style.copy(positionY = it.toDouble())))
+                        }
+                    }
+                }
             }
-        } else {
-            Column {
-                Box(Modifier.fillMaxWidth().height(280.dp), contentAlignment = Alignment.Center) { Preview(spec, size, onLetterTap = { tapped = it }) }
-                panel(Modifier.weight(1f))
+            if (wide) {
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    preview(Modifier.weight(1f).fillMaxHeight())
+                    controls(Modifier.weight(1f).fillMaxHeight())
+                }
+            } else {
+                Column {
+                    preview(Modifier.fillMaxWidth().height(300.dp))
+                    controls(Modifier.weight(1f).fillMaxWidth())
+                }
             }
         }
     }
@@ -177,22 +179,16 @@ fun EditorScreen(model: EditorViewModel) {
     }
 
     if (exporting) {
-        AlertDialog(
-            onDismissRequest = { exporting = false },
-            title = { Text("Export") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Picker("Format", format.name, ExportFormat.entries, { it.name }) { chosenFormat = it }
-                    Picker("Size", size.name.label(), ClipSize.entries, { it.name.label() }) { chosenSize = it }
-                }
+        ExportDialog(
+            format = format,
+            size = size,
+            onFormat = { chosenFormat = it },
+            onSize = { chosenSize = it },
+            onConfirm = {
+                exporting = false
+                model.export(format, size)
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    exporting = false
-                    model.export(format, size)
-                }) { Text("Export") }
-            },
-            dismissButton = { TextButton(onClick = { exporting = false }) { Text("Cancel") } },
+            onDismiss = { exporting = false },
         )
     }
 
@@ -200,7 +196,7 @@ fun EditorScreen(model: EditorViewModel) {
         var name by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { naming = false },
-            title = { Text("Save as preset") },
+            title = { Text("Save as template") },
             text = { OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true) },
             confirmButton = {
                 TextButton(
@@ -218,22 +214,27 @@ fun EditorScreen(model: EditorViewModel) {
 
 @Composable
 private fun Swatches(label: String, selected: String, onPick: (String) -> Unit) {
-    Column {
-        Text(label)
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             SWATCHES.forEach { hex ->
                 val chosen = hex.equals(selected, ignoreCase = true)
+                val fill = Color(android.graphics.Color.parseColor(hex))
                 Box(
                     Modifier
-                        .size(40.dp)
-                        .background(Color(android.graphics.Color.parseColor(hex)))
+                        .size(44.dp)
+                        .background(fill, CircleShape)
                         .border(
-                            if (chosen) 4.dp else 1.dp,
+                            if (chosen) 3.dp else 1.dp,
                             if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                            CircleShape,
                         )
                         .clickable { onPick(hex) }
                         .semantics { contentDescription = "$label $hex" },
-                )
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (chosen) Text("✓", color = if (fill.luminance() > 0.5f) Color.Black else Color.White)
+                }
             }
         }
     }

@@ -3,20 +3,20 @@ package com.example.textanimation.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -40,43 +40,53 @@ private fun Protocol.title() = if (this == Protocol.ANTHROPIC) "Anthropic Messag
 @Composable
 fun SettingsScreen(model: SettingsViewModel, onBack: () -> Unit) {
     val state by model.state.collectAsState()
-    Column(
-        Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        TextButton(onClick = onBack) { Text("Back") }
-        val draft = state.draft ?: return@Column
-        Toggle("AI suggestions", draft.aiEnabled) { model.update(draft.copy(aiEnabled = it)) }
-        Picker("Protocol", draft.protocol.title(), Protocol.entries, { it.title() }) {
-            model.update(draft.copy(protocol = it))
+    Scaffold(topBar = { TopBar("Settings", onBack) }) { inner ->
+        val draft = state.draft ?: return@Scaffold
+        Column(
+            Modifier.fillMaxSize().padding(inner).consumeWindowInsets(inner).imePadding()
+                .verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Section("AI suggestions") {
+                Toggle("Use an AI provider", draft.aiEnabled) { model.update(draft.copy(aiEnabled = it)) }
+                if (draft.aiEnabled) {
+                    Choices("Protocol", Protocol.entries, draft.protocol, { it.title() }, { null }) {
+                        model.update(draft.copy(protocol = it))
+                    }
+                    OutlinedTextField(
+                        draft.baseUrl, { model.update(draft.copy(baseUrl = it)) },
+                        modifier = Modifier.fillMaxWidth(), label = { Text("Base URL") }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    )
+                    OutlinedTextField(
+                        draft.model, { model.update(draft.copy(model = it)) },
+                        modifier = Modifier.fillMaxWidth(), label = { Text("Model") }, singleLine = true,
+                    )
+                    OutlinedTextField(
+                        draft.apiKey, { model.update(draft.copy(apiKey = it)) },
+                        modifier = Modifier.fillMaxWidth(), label = { Text("API key") }, singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    )
+                    OutlinedButton(onClick = model::testConnection) { Text("Test connection") }
+                }
+            }
+            Section("Export defaults") {
+                Choices("File type", ExportFormat.entries, draft.defaultFormat, { it.title() }, { it.detail() }) {
+                    model.update(draft.copy(defaultFormat = it))
+                }
+                Choices("Shape", ClipSize.entries, draft.defaultSize, { it.title() }, { it.detail() }) {
+                    model.update(draft.copy(defaultSize = it))
+                }
+            }
+            Section("Privacy") {
+                Toggle("Offline only", draft.offlineOnly) { model.update(draft.copy(offlineOnly = it)) }
+                Text(PRIVACY_NOTE, style = MaterialTheme.typography.bodySmall)
+            }
+            state.errors.forEach { Text(it, color = MaterialTheme.colorScheme.error) }
+            state.status?.let { Text(it) }
+            Button(onClick = model::save, modifier = Modifier.fillMaxWidth()) { Text("Save") }
         }
-        OutlinedTextField(
-            draft.baseUrl, { model.update(draft.copy(baseUrl = it)) },
-            modifier = Modifier.fillMaxWidth(), label = { Text("Base URL") }, singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-        )
-        OutlinedTextField(
-            draft.model, { model.update(draft.copy(model = it)) },
-            modifier = Modifier.fillMaxWidth(), label = { Text("Model") }, singleLine = true,
-        )
-        OutlinedTextField(
-            draft.apiKey, { model.update(draft.copy(apiKey = it)) },
-            modifier = Modifier.fillMaxWidth(), label = { Text("API key") }, singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-        )
-        OutlinedButton(onClick = model::testConnection) { Text("Test connection") }
-        Picker("Default format", draft.defaultFormat.name, ExportFormat.entries, { it.name }) {
-            model.update(draft.copy(defaultFormat = it))
-        }
-        Picker("Default size", draft.defaultSize.name, ClipSize.entries, { it.name }) {
-            model.update(draft.copy(defaultSize = it))
-        }
-        Toggle("Offline only", draft.offlineOnly) { model.update(draft.copy(offlineOnly = it)) }
-        Text(PRIVACY_NOTE, style = MaterialTheme.typography.bodySmall)
-        state.errors.forEach { Text(it, color = MaterialTheme.colorScheme.error) }
-        state.status?.let { Text(it) }
-        Button(onClick = model::save) { Text("Save") }
     }
 }
 

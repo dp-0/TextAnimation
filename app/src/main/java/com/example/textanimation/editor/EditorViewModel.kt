@@ -148,6 +148,14 @@ class EditorViewModel(
         viewModelScope.launch { library.savePreset(SavedPreset(name.trim(), spec)) }
     }
 
+    fun deletePreset(name: String) {
+        viewModelScope.launch { library.deletePreset(name) }
+    }
+
+    fun deleteRecent(text: String) {
+        viewModelScope.launch { library.removeRecent(text) }
+    }
+
     fun export(format: ExportFormat, size: ClipSize) {
         val spec = _editor.value?.spec ?: return
         if (exportJob?.isCompleted == false) return

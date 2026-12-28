@@ -47,6 +47,20 @@ class Library(private val store: DataStore<Preferences>) {
         }
     }
 
+    suspend fun deletePreset(name: String) {
+        store.edit { prefs ->
+            val left = presetsIn(prefs).filter { it.name != name }
+            prefs[PRESET_KEY] = json.encodeToString(ListSerializer(SavedPreset.serializer()), left)
+        }
+    }
+
+    suspend fun removeRecent(text: String) {
+        store.edit { prefs ->
+            val left = recentsIn(prefs).filter { it.text != text }
+            prefs[RECENT_KEY] = json.encodeToString(ListSerializer(RecentClip.serializer()), left)
+        }
+    }
+
     suspend fun addRecent(clip: RecentClip) {
         store.edit { prefs ->
             val all = (listOf(clip) + recentsIn(prefs).filter { it.text != clip.text }).take(MAX_RECENTS)

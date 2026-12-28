@@ -78,6 +78,10 @@ fun buildSpec(text: String, style: TextStyle = TextStyle(), choice: Int = 0): An
     return AnimationSpec(joined, acts, durationFor(acts.size), style)
 }
 
+/** [text] with the app's pick of letters, all of them playing [animation]. Null if it cannot be drawn. */
+fun specWith(text: String, animation: Animation, style: TextStyle = TextStyle()): AnimationSpec? =
+    buildSpec(text, style)?.let { spec -> spec.copy(acts = spec.acts.map { it.copy(animationId = animation.id) }) }
+
 /** Where each word begins in the joined text. */
 fun startsOf(lengths: List<Int>): List<Int> = lengths.runningFold(0) { start, length -> start + length + 1 }.dropLast(1)
 

@@ -16,3 +16,6 @@ The user builds and tests; nothing here has been compiled.
 
 **Editing:** suggestions are live previews. Tapping a letter in the editor switches its animation on or off
 and picks it from previews of the whole library (`ui/LetterDialog.kt`). Animated letters take turns.
+
+**Screens:** home shows the typed text in every animation as a scrolling grid. A menu opens saved templates,
+recent clips and settings. Export asks for file type and shape in a labelled dialog (`ui/ExportPanel.kt`).

@@ -46,6 +46,14 @@ class AnimationLibraryTest {
         assertTrue(height(1500) > 2.5f * height(0))
     }
 
+    @Test fun anyAnimationCanBeAppliedToText() {
+        for (animation in Animation.entries) {
+            val spec = specWith("Hi Nepal", animation)!!
+            assertEquals(listOf(animation.id, animation.id), spec.acts.map { it.animationId })
+        }
+        assertNull(specWith(" ", Animation.JUMP))
+    }
+
     @Test fun aWordThatNamesAnAnimationGetsIt() {
         assertEquals("jump", pick("jump").second)
         assertEquals('k' to "kick", pick("kick"))
