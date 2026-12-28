@@ -3,6 +3,7 @@ package com.example.textanimation.scene
 import com.example.textanimation.config.LIMITS
 import com.example.textanimation.spec.Act
 import com.example.textanimation.spec.AnimationSpec
+import com.example.textanimation.spec.Scene
 import com.example.textanimation.spec.TextStyle
 
 /** Thickness of a letter stroke, in cap heights. */
@@ -11,7 +12,7 @@ private const val LETTER_STEP = STROKE_WIDTH + 0.20f
 private const val WORD_GAP = 0.45f
 private const val LINE_STEP = 2.3f
 private const val MAX_FILL = 0.85f
-private const val ACT_MS = 3000L
+private const val SCENE_MS = 3000L
 
 /** Characters phone keyboards type that mean one we have drawn. */
 private val SAME_AS = mapOf("’" to "'", "‘" to "'", "“" to "\"", "”" to "\"", "…" to "...", "–" to "-", "—" to "-")
@@ -66,16 +67,21 @@ fun autoAct(word: String, choice: Int = 0): Act {
     return Act(actor, animation.id)
 }
 
-/** Null when the text is blank, too long, or has characters we have not drawn. One letter of each word moves. */
+/** Null when the text is blank, too long, or has characters we have not drawn. One letter of each shot moves. */
 fun buildSpec(text: String, style: TextStyle = TextStyle(), choice: Int = 0): AnimationSpec? {
     val words = wordsOf(text)
     val joined = words.joinToString(" ")
     if (words.isEmpty() || joined.length > LIMITS.MAX_TEXT_CHARS || !canDraw(joined)) return null
     val starts = startsOf(words.map { it.length })
-    val acts = words.mapIndexed { i, word ->
-        autoAct(word, choice).let { it.copy(letterIndex = starts[i] + it.letterIndex) }
+    val shots = shotWords(words)
+    var first = 0
+    val acts = shots.map { shot ->
+        val star = first + starWord(shot)
+        first += shot.size
+        autoAct(words[star], choice).let { it.copy(letterIndex = starts[star] + it.letterIndex) }
     }
-    return AnimationSpec(joined, acts, durationFor(acts.size), style)
+    val scenes = if (shots.size == 1) emptyList() else shots.map { Scene(it.size, SCENE_MS.toInt()) }
+    return AnimationSpec(joined, acts, durationFor(shots.size), style, scenes)
 }
 
 /** [text] with the app's pick of letters, all of them playing [animation]. Null if it cannot be drawn. */
@@ -85,7 +91,7 @@ fun specWith(text: String, animation: Animation, style: TextStyle = TextStyle())
 /** Where each word begins in the joined text. */
 fun startsOf(lengths: List<Int>): List<Int> = lengths.runningFold(0) { start, length -> start + length + 1 }.dropLast(1)
 
-fun durationFor(animated: Int): Long = (animated.coerceAtLeast(1) * ACT_MS).coerceAtMost(LIMITS.MAX_CLIP_MS)
+fun durationFor(animated: Int): Long = (animated.coerceAtLeast(1) * SCENE_MS).coerceAtMost(LIMITS.MAX_CLIP_MS)
 
 /** One frame in canvas pixels. [cap] is the height of a capital. */
 class SceneFrame(val lines: List<Line>, val dots: List<Dot>, val cap: Float)
@@ -145,8 +151,16 @@ private fun layout(spec: AnimationSpec, width: Int, height: Int): TextLayout {
     return TextLayout(cap, originX, originY, placed)
 }
 
-/** The position in the text of the character resting at pixel ([x], [y]), or null if there is none there. */
-fun letterAt(spec: AnimationSpec, x: Float, y: Float, width: Int, height: Int): Int? {
+/**
+ * The position in the text of the character resting at pixel ([x], [y]) in the shot on screen at [timeMs],
+ * or null if there is none there.
+ */
+fun letterAt(spec: AnimationSpec, x: Float, y: Float, width: Int, height: Int, timeMs: Long = 0): Int? {
+    val shot = shotAt(spec, timeMs)
+    return restingLetter(shot.spec, x, y, width, height)?.plus(shot.offset)
+}
+
+private fun restingLetter(spec: AnimationSpec, x: Float, y: Float, width: Int, height: Int): Int? {
     val text = layout(spec, width, height)
     val atX = (x - text.originX) / text.cap
     val atY = (y - text.originY) / text.cap
@@ -165,6 +179,11 @@ fun letterAt(spec: AnimationSpec, x: Float, y: Float, width: Int, height: Int): 
 
 /** What to draw at [timeMs] on a canvas of [width] by [height] pixels. The spec must be valid. */
 fun sceneFrame(spec: AnimationSpec, timeMs: Long, width: Int, height: Int): SceneFrame {
+    val shot = shotAt(spec, timeMs)
+    return shotFrame(shot.spec, timeMs - shot.startMs, width, height)
+}
+
+private fun shotFrame(spec: AnimationSpec, timeMs: Long, width: Int, height: Int): SceneFrame {
     val text = layout(spec, width, height)
     val cap = text.cap
 

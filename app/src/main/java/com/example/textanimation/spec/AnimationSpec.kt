@@ -15,11 +15,19 @@ data class TextStyle(
 @Serializable
 data class Act(val letterIndex: Int, val animationId: String)
 
-/** [text] is words separated by single spaces; [acts] are the animated characters, played in reading order. */
+/** A shot: the next [words] words of the text, alone on screen. [weight] is its share of the clip's time. */
+@Serializable
+data class Scene(val words: Int, val weight: Int)
+
+/**
+ * [text] is words separated by single spaces; [acts] are the animated characters, played in reading order.
+ * [scenes] split the words into shots shown one after another; empty means all the text is one shot.
+ */
 @Serializable
 data class AnimationSpec(
     val text: String,
     val acts: List<Act>,
     val durationMs: Long,
     val style: TextStyle = TextStyle(),
+    val scenes: List<Scene> = emptyList(),
 )

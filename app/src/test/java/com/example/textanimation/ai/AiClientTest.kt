@@ -22,7 +22,7 @@ class AiClientTest {
     @Before fun start() = server.start()
     @After fun stop() = server.close()
 
-    private val specJson = """{"acts":[{"letter":0,"animation":"spin"}]}"""
+    private val specJson = """{"scenes":[{"words":"Hi","letter":0,"animation":"spin","seconds":2}]}"""
 
     private fun envelope(p: Protocol, content: String): String {
         val c = JsonPrimitive(content).toString()
@@ -45,6 +45,23 @@ class AiClientTest {
             val result = suggest(p)
             assertEquals("spin", (result as AiResult.Ok).spec.acts.single().animationId)
         }
+    }
+    @Test fun sendsTheStyleOfEachCharacterInTheText() {
+        reply(envelope(Protocol.ANTHROPIC, specJson))
+        suggest(text = "Hi")
+        val sent = server.takeRequest().body!!.utf8()
+        assertTrue(sent.contains("H: jump ("))
+        assertTrue(sent.contains("i: stretch ("))
+        assertFalse(sent.contains("p: zoom ("))
+    }
+    @Test fun readsASentenceAsScenes() {
+        val two = """{"scenes":[{"words":"Hi","letter":0,"animation":"jump","seconds":2},""" +
+            """{"words":"my cat","letter":3,"animation":"walk","seconds":4}]}"""
+        reply(envelope(Protocol.ANTHROPIC, two))
+        val spec = (suggest(text = "Hi my cat") as AiResult.Ok).spec
+        assertEquals(listOf(1, 2), spec.scenes.map { it.words })
+        assertEquals(listOf(0, 6), spec.acts.map { it.letterIndex })
+        assertEquals(6000, spec.durationMs)
     }
     @Test fun stripsCodeFences() {
         reply(envelope(Protocol.OPENAI, "```json\n$specJson\n```"))
@@ -119,7 +136,7 @@ class AiClientTest {
         assertFalse(isAllowedBaseUrl("ftp://x", true))
         assertFalse(isAllowedBaseUrl("", true))
     }
-    @Test fun oneActPerWordIsRequired() {
+    @Test fun everyWordMustBeInAScene() {
         reply(envelope(Protocol.ANTHROPIC, specJson))
         assertEquals(failed(Reason.INVALID), suggest(text = "Hi you"))
     }

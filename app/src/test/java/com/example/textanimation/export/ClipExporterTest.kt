@@ -44,7 +44,7 @@ class ClipExporterTest {
     }
 
     @Test fun tooLongNeverStarts() = runBlocking {
-        val result = exporter().run(spec.copy(durationMs = 10_001))
+        val result = exporter().run(spec.copy(durationMs = 30_001))
         assertEquals(ExportResult.Failed(ExportError.TOO_LONG), result)
         assertNull(writer)
     }

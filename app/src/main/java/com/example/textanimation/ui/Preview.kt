@@ -8,6 +8,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
@@ -37,9 +38,11 @@ fun Preview(
             withFrameMillis { time = (it - start) % (spec.durationMs + LOOP_PAUSE_MS) }
         }
     }
+    // The gesture handler outlives a change of scene, so it must see the latest callback.
+    val tapped by rememberUpdatedState(onLetterTap)
     val tappable = if (onLetterTap == null) Modifier else Modifier.pointerInput(spec) {
         detectTapGestures { tap ->
-            letterAt(spec, tap.x, tap.y, this.size.width, this.size.height)?.let(onLetterTap)
+            letterAt(spec, tap.x, tap.y, this.size.width, this.size.height, time)?.let { tapped?.invoke(it) }
         }
     }
     Canvas(modifier.aspectRatio(size.width.toFloat() / size.height).clipToBounds().then(tappable)) {

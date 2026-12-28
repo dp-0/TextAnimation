@@ -1,9 +1,11 @@
 package com.example.textanimation.editor
 
 import com.example.textanimation.config.LIMITS
-import com.example.textanimation.scene.durationFor
+import com.example.textanimation.scene.shotsOf
+import com.example.textanimation.scene.wordsOf
 import com.example.textanimation.spec.Act
 import com.example.textanimation.spec.AnimationSpec
+import com.example.textanimation.spec.Scene
 import com.example.textanimation.spec.TextStyle
 import com.example.textanimation.spec.validateSpec
 
@@ -36,17 +38,28 @@ fun AnimationSpec.withStyle(style: TextStyle): AnimationSpec = copy(style = styl
 
 /**
  * Gives the character at [letterIndex] the animation [animationId], or stops it moving when null.
- * The clip grows or shrinks so that each animation keeps its pace.
+ * Its scene grows or shrinks so that each animation keeps its pace.
  */
 fun AnimationSpec.withAct(letterIndex: Int, animationId: String?): AnimationSpec {
     val others = acts.filter { it.letterIndex != letterIndex }
     val changed = (others + listOfNotNull(animationId?.let { Act(letterIndex, it) })).sortedBy { it.letterIndex }
-    val duration = when {
-        changed.size == acts.size || changed.isEmpty() -> durationMs
-        acts.isEmpty() -> durationFor(changed.size)
-        else -> (durationMs / acts.size * changed.size).coerceIn(MIN_CLIP_MS, LIMITS.MAX_CLIP_MS)
+    val shots = shotsOf(this)
+    val index = shots.indexOfLast { it.offset <= letterIndex }
+    val before = shots[index].spec.acts.size
+    val slotsBefore = before.coerceAtLeast(1)
+    val slotsAfter = (before + changed.size - acts.size).coerceAtLeast(1)
+    if (slotsBefore == slotsAfter) return copy(acts = changed)
+
+    val whole = scenes.ifEmpty { listOf(Scene(wordsOf(text).size, durationMs.toInt())) }
+    val resized = whole.mapIndexed { i, scene ->
+        if (i == index) scene.copy(weight = scene.weight / slotsBefore * slotsAfter) else scene
     }
-    return copy(acts = changed, durationMs = duration)
+    val duration = durationMs * resized.sumOf { it.weight.toLong() } / whole.sumOf { it.weight.toLong() }
+    return copy(
+        acts = changed,
+        durationMs = duration.coerceIn(MIN_CLIP_MS, LIMITS.MAX_CLIP_MS),
+        scenes = if (scenes.isEmpty()) scenes else resized,
+    )
 }
 
 val AnimationSpec.hasHiddenText: Boolean

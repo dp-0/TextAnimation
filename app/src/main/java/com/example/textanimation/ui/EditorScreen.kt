@@ -23,6 +23,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -43,12 +45,14 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.example.textanimation.config.LIMITS
 import com.example.textanimation.editor.EditorViewModel
 import com.example.textanimation.editor.ExportUi
 import com.example.textanimation.editor.hasHiddenText
 import com.example.textanimation.editor.withAct
 import com.example.textanimation.editor.withDuration
 import com.example.textanimation.editor.withStyle
+import com.example.textanimation.scene.shotsOf
 import com.example.textanimation.settings.AppSettings
 import com.example.textanimation.settings.ClipSize
 import com.example.textanimation.settings.ExportFormat
@@ -58,6 +62,7 @@ private val SWATCHES = listOf(
     "#4CAF50", "#00BCD4", "#2196F3", "#9C27B0", "#E91E63",
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditorScreen(model: EditorViewModel) {
     val current by model.editor.collectAsState()
@@ -75,6 +80,10 @@ fun EditorScreen(model: EditorViewModel) {
     var exporting by rememberSaveable { mutableStateOf(false) }
     var naming by rememberSaveable { mutableStateOf(false) }
     var tapped by rememberSaveable { mutableStateOf<Int?>(null) }
+    // Null plays the whole clip; a number loops that scene alone, so its letters are easy to tap.
+    var chosenScene by rememberSaveable { mutableStateOf<Int?>(null) }
+    val shots = shotsOf(spec)
+    val shot = chosenScene?.let { shots.getOrNull(it) }
 
     val saveVideo = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("video/mp4")) {
         model.save(it?.toString())
@@ -123,7 +132,19 @@ fun EditorScreen(model: EditorViewModel) {
             val preview: @Composable (Modifier) -> Unit = { modifier ->
                 Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        Preview(spec, size, onLetterTap = { tapped = it })
+                        Preview(shot?.spec ?: spec, size, onLetterTap = { tapped = (shot?.offset ?: 0) + it })
+                    }
+                    if (shots.size > 1) {
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(selected = shot == null, onClick = { chosenScene = null }, label = { Text("All") })
+                            shots.forEachIndexed { i, scene ->
+                                FilterChip(
+                                    selected = chosenScene == i,
+                                    onClick = { chosenScene = i },
+                                    label = { Text("${i + 1}. ${scene.spec.text}") },
+                                )
+                            }
+                        }
                     }
                     Text("Tap a letter to change how it moves", Modifier.padding(8.dp))
                 }
@@ -134,7 +155,7 @@ fun EditorScreen(model: EditorViewModel) {
                         Text("Text and background are the same color", color = MaterialTheme.colorScheme.error)
                     }
                     Section("Timing") {
-                        CommitSlider("Length: %.1f s".format(spec.durationMs / 1000f), spec.durationMs.toFloat(), 1000f..10_000f) {
+                        CommitSlider("Length: %.1f s".format(spec.durationMs / 1000f), spec.durationMs.toFloat(), 1000f..LIMITS.MAX_CLIP_MS.toFloat()) {
                             model.edit(spec.withDuration(it.toLong()))
                         }
                     }

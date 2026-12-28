@@ -2,6 +2,7 @@ package com.example.textanimation.scene
 
 import com.example.textanimation.spec.Act
 import com.example.textanimation.spec.AnimationSpec
+import com.example.textanimation.spec.Scene
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -49,7 +50,7 @@ class AnimationLibraryTest {
     @Test fun anyAnimationCanBeAppliedToText() {
         for (animation in Animation.entries) {
             val spec = specWith("Hi Nepal", animation)!!
-            assertEquals(listOf(animation.id, animation.id), spec.acts.map { it.animationId })
+            assertEquals(listOf(animation.id), spec.acts.map { it.animationId })
         }
         assertNull(specWith(" ", Animation.JUMP))
     }
@@ -60,10 +61,26 @@ class AnimationLibraryTest {
         assertEquals("swing", pick("Swing!").second)
     }
 
-    @Test fun eachWordGetsItsOwnTurn() {
+    @Test fun aShortPhraseIsOneScene() {
         val spec = buildSpec("Hi Nepal")!!
-        assertEquals(2, spec.acts.size)
-        assertEquals(6000, spec.durationMs)
+        assertEquals(1, spec.acts.size)
+        assertTrue(spec.scenes.isEmpty())
+        assertEquals(3000, spec.durationMs)
+    }
+
+    @Test fun aSentenceBecomesShortScenes() {
+        val spec = buildSpec("I love my country Nepal")!!
+        assertEquals(listOf("I love my", "country", "Nepal"), shotsOf(spec).map { it.spec.text })
+        assertEquals(listOf(0L, 3000L, 6000L), shotsOf(spec).map { it.startMs })
+        assertEquals(9000, spec.durationMs)
+        assertEquals(3, spec.acts.size)
+        assertEquals(listOf("Hi,", "bye"), shotsOf(buildSpec("Hi, bye")!!).map { it.spec.text })
+    }
+
+    @Test fun eachSceneIsShownAloneAndCanBeTapped() {
+        val spec = buildSpec("country Hi")!!.copy(scenes = listOf(Scene(1, 1), Scene(1, 1)))
+        // "Hi" fills the canvas in the second half; its H is left of the middle and starts at position 8.
+        assertEquals(8, letterAt(spec, 480f, 540f, 1080, 1080, spec.durationMs - 1))
     }
 
     @Test fun tappingALetterFindsIt() {

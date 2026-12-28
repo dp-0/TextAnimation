@@ -27,6 +27,11 @@ fun validateSpec(spec: AnimationSpec): List<String> {
         check(positionY in 0.0..1.0, "style.positionY", "must be 0..1")
     }
 
+    if (spec.scenes.isNotEmpty()) {
+        check(spec.scenes.all { it.words > 0 && it.weight > 0 }, "scenes", "need words and time")
+        check(spec.scenes.sumOf { it.words } == words.size, "scenes", "must cover every word once")
+    }
+
     spec.acts.forEachIndexed { i, act ->
         check(spec.text.getOrElse(act.letterIndex) { ' ' } != ' ', "acts[$i].letterIndex", "must point at a character")
         check(i == 0 || act.letterIndex > spec.acts[i - 1].letterIndex, "acts[$i].letterIndex", "must rise")
