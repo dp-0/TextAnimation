@@ -13,7 +13,7 @@ fun suggest(text: String): List<Suggestion> = (0..3).mapNotNull { choice ->
     val words = wordsOf(spec.text)
     val act = spec.acts.first()
     val animation = requireNotNull(Animation.of(act.animationId))
-    val letter = words.first()[act.actorIndex]
+    val letter = spec.text[act.letterIndex]
     val more = if (words.size > 1) ", and one letter in each other word" else ""
     Suggestion(animation.id, "${animation.title}: $letter", "\"$letter\" in ${words.first()} moves$more", spec)
 }.distinctBy { it.spec.acts }

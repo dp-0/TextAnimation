@@ -2,6 +2,8 @@ package com.example.textanimation.ai
 
 import com.example.textanimation.net.isAllowedBaseUrl
 import com.example.textanimation.scene.buildSpec
+import com.example.textanimation.scene.startsOf
+import com.example.textanimation.scene.wordsOf
 import com.example.textanimation.spec.Act
 import com.example.textanimation.spec.AnimationSpec
 import com.example.textanimation.spec.validateSpec
@@ -115,12 +117,21 @@ class HttpAiClient(
             Protocol.OPENAI -> root.getValue("choices").jsonArray.first().jsonObject
                 .getValue("message").jsonObject.getValue("content").jsonPrimitive.content
         }
-        val acts = json.decodeFromString<Reply>(stripFences(reply)).acts.map { Act(it.letter, it.animation) }
-        buildSpec(text)?.copy(acts = acts)?.takeIf { validateSpec(it).isEmpty() }
+        buildSpec(text)?.let { withChoices(it, json.decodeFromString<Reply>(stripFences(reply)).acts) }
     } catch (e: IllegalArgumentException) {
         null // Covers malformed JSON and wrong element types.
     } catch (e: NoSuchElementException) {
         null
+    }
+
+    /** Null unless there is one usable choice for every word. */
+    private fun withChoices(spec: AnimationSpec, choices: List<ReplyAct>): AnimationSpec? {
+        val words = wordsOf(spec.text)
+        val fits = choices.size == words.size && choices.zip(words).all { (choice, word) -> choice.letter in word.indices }
+        if (!fits) return null
+        val starts = startsOf(words.map { it.length })
+        val acts = choices.mapIndexed { i, choice -> Act(starts[i] + choice.letter, choice.animation) }
+        return spec.copy(acts = acts).takeIf { validateSpec(it).isEmpty() }
     }
 
     private fun stripFences(reply: String): String {

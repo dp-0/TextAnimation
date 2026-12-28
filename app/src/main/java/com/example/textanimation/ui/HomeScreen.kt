@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,9 +36,11 @@ import androidx.compose.ui.unit.dp
 import com.example.textanimation.ads.ConsentManager
 import com.example.textanimation.ads.HomeBanner
 import com.example.textanimation.ads.showBanner
+import com.example.textanimation.analysis.Suggestion
 import com.example.textanimation.config.LIMITS
 import com.example.textanimation.editor.EditorViewModel
 import com.example.textanimation.settings.AppSettings
+import com.example.textanimation.settings.ClipSize
 
 @Composable
 fun HomeScreen(model: EditorViewModel, hasNetwork: () -> Boolean, onSettings: () -> Unit) {
@@ -87,10 +90,15 @@ fun HomeScreen(model: EditorViewModel, hasNetwork: () -> Boolean, onSettings: ()
             message?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
             suggestions?.let { result ->
                 result.notice?.let { item { Text(it) } }
-                items(result.items) { suggestion ->
-                    Entry(suggestion.name, suggestion.reason) {
-                        focus.clearFocus()
-                        model.open(suggestion.spec)
+                items(result.items.chunked(2)) { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        pair.forEach { suggestion ->
+                            PreviewCard(suggestion, settings.defaultSize, Modifier.weight(1f)) {
+                                focus.clearFocus()
+                                model.open(suggestion.spec)
+                            }
+                        }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
             }
@@ -101,6 +109,14 @@ fun HomeScreen(model: EditorViewModel, hasNetwork: () -> Boolean, onSettings: ()
         }
         val offline = settings.offlineOnly || !hasNetwork()
         if (adsReady && showBanner(offline, focused, keyboardOpen)) HomeBanner()
+    }
+}
+
+@Composable
+private fun PreviewCard(suggestion: Suggestion, size: ClipSize, modifier: Modifier, onClick: () -> Unit) {
+    Card(modifier.clickable(onClickLabel = "Edit ${suggestion.name}", onClick = onClick)) {
+        Preview(suggestion.spec, size, Modifier.fillMaxWidth())
+        Text(suggestion.name, Modifier.padding(8.dp), style = MaterialTheme.typography.labelMedium, maxLines = 1)
     }
 }
 

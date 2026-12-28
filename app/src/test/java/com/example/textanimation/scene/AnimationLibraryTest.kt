@@ -12,7 +12,7 @@ class AnimationLibraryTest {
 
     private fun frame(spec: AnimationSpec, time: Long) = sceneFrame(spec, time, 1080, 1080)
     private fun points(frame: SceneFrame) = frame.lines.flatMap { it.points }
-    private fun pick(text: String) = buildSpec(text)!!.let { text[it.acts[0].actorIndex] to it.acts[0].animationId }
+    private fun pick(text: String) = buildSpec(text)!!.let { text[it.acts[0].letterIndex] to it.acts[0].animationId }
 
     @Test fun everyCharacterHasAShape() = characters.forEach { assertTrue("$it", rigFor(it.toString()) != null) }
 
@@ -56,6 +56,21 @@ class AnimationLibraryTest {
         val spec = buildSpec("Hi Nepal")!!
         assertEquals(2, spec.acts.size)
         assertEquals(6000, spec.durationMs)
+    }
+
+    @Test fun tappingALetterFindsIt() {
+        // "Hi" centred on a 1080 canvas: H left of the middle, I right of it, both across y = 540.
+        val spec = buildSpec("Hi")!!
+        assertEquals(0, letterAt(spec, 480f, 540f, 1080, 1080))
+        assertEquals(1, letterAt(spec, 610f, 540f, 1080, 1080))
+        assertNull(letterAt(spec, 5f, 5f, 1080, 1080))
+    }
+
+    @Test fun severalLettersTakeTurns() {
+        val spec = AnimationSpec("Hi", listOf(Act(0, "jump"), Act(1, "spin")), 6000)
+        val rest = points(frame(spec, 0))
+        for (middle in listOf(1500L, 4500L)) assertTrue(points(frame(spec, middle)) != rest)
+        assertTrue(points(frame(spec.copy(acts = emptyList()), 3000)).isNotEmpty())
     }
 
     @Test fun longTextStaysOnTheCanvas() {

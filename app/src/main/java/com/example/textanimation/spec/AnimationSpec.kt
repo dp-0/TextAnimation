@@ -11,11 +11,11 @@ data class TextStyle(
     val positionY: Double = 0.5,
 )
 
-/** What one word does: the letter at [actorIndex] plays the animation [animationId] from the library. */
+/** The character at [letterIndex] of the text plays the animation [animationId] from the library. */
 @Serializable
-data class Act(val actorIndex: Int, val animationId: String)
+data class Act(val letterIndex: Int, val animationId: String)
 
-/** [text] is words separated by single spaces; [acts] has one entry per word, played in order. */
+/** [text] is words separated by single spaces; [acts] are the animated characters, played in reading order. */
 @Serializable
 data class AnimationSpec(
     val text: String,

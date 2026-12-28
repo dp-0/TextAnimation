@@ -27,9 +27,11 @@ data class RecentClip(val text: String, val spec: AnimationSpec)
 fun SavedPreset.applyTo(text: String): AnimationSpec {
     val fresh = requireNotNull(buildSpec(text, spec.style))
     // The saved animations repeat over the new words; each word picks its own letter.
-    val acts = fresh.acts.mapIndexed { i, act -> act.copy(animationId = spec.acts[i % spec.acts.size].animationId) }
-    val pace = spec.durationMs / spec.acts.size
-    return fresh.copy(acts = acts, durationMs = (pace * acts.size).coerceAtMost(LIMITS.MAX_CLIP_MS))
+    val acts = if (spec.acts.isEmpty()) emptyList() else {
+        fresh.acts.mapIndexed { i, act -> act.copy(animationId = spec.acts[i % spec.acts.size].animationId) }
+    }
+    val pace = spec.durationMs / spec.acts.size.coerceAtLeast(1)
+    return fresh.copy(acts = acts, durationMs = (pace * acts.size.coerceAtLeast(1)).coerceAtMost(LIMITS.MAX_CLIP_MS))
 }
 
 private val json = Json { ignoreUnknownKeys = true }

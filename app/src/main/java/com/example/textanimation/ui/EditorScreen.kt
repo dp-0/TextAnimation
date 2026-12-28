@@ -47,13 +47,9 @@ import com.example.textanimation.editor.hasHiddenText
 import com.example.textanimation.editor.withAct
 import com.example.textanimation.editor.withDuration
 import com.example.textanimation.editor.withStyle
-import com.example.textanimation.scene.Animation
-import com.example.textanimation.scene.defaultAnimation
-import com.example.textanimation.scene.wordsOf
 import com.example.textanimation.settings.AppSettings
 import com.example.textanimation.settings.ClipSize
 import com.example.textanimation.settings.ExportFormat
-import com.example.textanimation.spec.Act
 
 private val SWATCHES = listOf(
     "#FFFFFF", "#000000", "#F44336", "#FF9800", "#FFEB3B",
@@ -78,7 +74,7 @@ fun EditorScreen(model: EditorViewModel) {
     val format = chosenFormat ?: settings.defaultFormat
     var exporting by rememberSaveable { mutableStateOf(false) }
     var naming by rememberSaveable { mutableStateOf(false) }
-    var chosenWord by rememberSaveable { mutableStateOf(0) }
+    var tapped by rememberSaveable { mutableStateOf<Int?>(null) }
 
     val saveVideo = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("video/mp4")) {
         model.save(it?.toString())
@@ -132,24 +128,7 @@ fun EditorScreen(model: EditorViewModel) {
                     Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    val words = wordsOf(spec.text)
-                    val index = chosenWord.coerceIn(0, words.lastIndex)
-                    val word = words[index]
-                    val act = spec.acts[index]
-                    if (words.size > 1) {
-                        Picker("Word", word, words.indices.toList(), { words[it] }) { chosenWord = it }
-                    }
-                    fun letter(i: Int) = "${word[i]} (letter ${i + 1})"
-                    Picker("Letter", letter(act.actorIndex), word.indices.toList(), ::letter) {
-                        // A new letter brings its own animation.
-                        model.edit(spec.withAct(index, Act(it, defaultAnimation(word[it]).id)))
-                    }
-                    Picker(
-                        "Animation",
-                        Animation.of(act.animationId)?.title.orEmpty(),
-                        Animation.entries,
-                        { it.title },
-                    ) { model.edit(spec.withAct(index, act.copy(animationId = it.id))) }
+                    Text("Tap a letter in the preview to change how it moves")
                     CommitSlider("Duration: %.1f s".format(spec.durationMs / 1000f), spec.durationMs.toFloat(), 1000f..10_000f) {
                         model.edit(spec.withDuration(it.toLong()))
                     }
@@ -177,15 +156,24 @@ fun EditorScreen(model: EditorViewModel) {
         }
         if (wide) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) { Preview(spec, size) }
+                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) { Preview(spec, size, onLetterTap = { tapped = it }) }
                 panel(Modifier.weight(1f).fillMaxHeight())
             }
         } else {
             Column {
-                Box(Modifier.fillMaxWidth().height(280.dp), contentAlignment = Alignment.Center) { Preview(spec, size) }
+                Box(Modifier.fillMaxWidth().height(280.dp), contentAlignment = Alignment.Center) { Preview(spec, size, onLetterTap = { tapped = it }) }
                 panel(Modifier.weight(1f))
             }
         }
+    }
+
+    tapped?.takeIf { it < spec.text.length }?.let { index ->
+        LetterDialog(
+            spec = spec,
+            index = index,
+            onPick = { model.edit(spec.withAct(index, it)) },
+            onDismiss = { tapped = null },
+        )
     }
 
     if (exporting) {

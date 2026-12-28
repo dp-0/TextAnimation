@@ -1,6 +1,7 @@
 package com.example.textanimation.editor
 
 import com.example.textanimation.config.LIMITS
+import com.example.textanimation.scene.durationFor
 import com.example.textanimation.spec.Act
 import com.example.textanimation.spec.AnimationSpec
 import com.example.textanimation.spec.TextStyle
@@ -33,9 +34,20 @@ fun AnimationSpec.withDuration(ms: Long): AnimationSpec = copy(durationMs = ms.c
 
 fun AnimationSpec.withStyle(style: TextStyle): AnimationSpec = copy(style = style)
 
-/** Changes what the word at [word] does. */
-fun AnimationSpec.withAct(word: Int, act: Act): AnimationSpec =
-    copy(acts = acts.mapIndexed { i, old -> if (i == word) act else old })
+/**
+ * Gives the character at [letterIndex] the animation [animationId], or stops it moving when null.
+ * The clip grows or shrinks so that each animation keeps its pace.
+ */
+fun AnimationSpec.withAct(letterIndex: Int, animationId: String?): AnimationSpec {
+    val others = acts.filter { it.letterIndex != letterIndex }
+    val changed = (others + listOfNotNull(animationId?.let { Act(letterIndex, it) })).sortedBy { it.letterIndex }
+    val duration = when {
+        changed.size == acts.size || changed.isEmpty() -> durationMs
+        acts.isEmpty() -> durationFor(changed.size)
+        else -> (durationMs / acts.size * changed.size).coerceIn(MIN_CLIP_MS, LIMITS.MAX_CLIP_MS)
+    }
+    return copy(acts = changed, durationMs = duration)
+}
 
 val AnimationSpec.hasHiddenText: Boolean
     get() = style.color.equals(style.background, ignoreCase = true)

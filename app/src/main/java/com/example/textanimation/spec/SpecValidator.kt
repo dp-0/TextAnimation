@@ -27,9 +27,9 @@ fun validateSpec(spec: AnimationSpec): List<String> {
         check(positionY in 0.0..1.0, "style.positionY", "must be 0..1")
     }
 
-    check(spec.acts.size == words.size, "acts", "must have one entry per word")
-    spec.acts.zip(words).forEachIndexed { i, (act, word) ->
-        check(act.actorIndex in word.indices, "acts[$i].actorIndex", "must point at a letter of the word")
+    spec.acts.forEachIndexed { i, act ->
+        check(spec.text.getOrElse(act.letterIndex) { ' ' } != ' ', "acts[$i].letterIndex", "must point at a character")
+        check(i == 0 || act.letterIndex > spec.acts[i - 1].letterIndex, "acts[$i].letterIndex", "must rise")
         check(Animation.of(act.animationId) != null, "acts[$i].animationId", "is not in the library")
     }
     return errors

@@ -9,7 +9,10 @@ for each word; the user can change both.
 - `scene/Actor.kt`: what an animation can do to a letter.
 - `scene/Animations.kt`: the library (`Animation`).
 - `scene/Scenes.kt`: automatic pick, layout, one frame. Words play one after another.
-- `spec/AnimationSpec.kt`: text, one `Act(actorIndex, animationId)` per word, duration, style.
+- `spec/AnimationSpec.kt`: text, one `Act(letterIndex, animationId)` per animated character, duration, style.
 
 **Limits:** English letters, digits and basic punctuation only. Every animation starts and ends as plain text.
 The user builds and tests; nothing here has been compiled.
+
+**Editing:** suggestions are live previews. Tapping a letter in the editor switches its animation on or off
+and picks it from previews of the whole library (`ui/LetterDialog.kt`). Animated letters take turns.
