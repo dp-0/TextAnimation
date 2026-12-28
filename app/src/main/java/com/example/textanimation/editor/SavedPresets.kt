@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.example.textanimation.analysis.PRESETS
 import com.example.textanimation.analysis.applyPreset
 import com.example.textanimation.config.LIMITS
+import com.example.textanimation.scene.buildScene
 import com.example.textanimation.spec.AnimUnit
 import com.example.textanimation.spec.AnimationSpec
 import com.example.textanimation.spec.UnitMode
@@ -29,6 +30,8 @@ data class RecentClip(val text: String, val spec: AnimationSpec)
 
 /** The saved look and timing, applied to other text. [text] must not be blank. */
 fun SavedPreset.applyTo(text: String): AnimationSpec {
+    // A scene is rebuilt for the new text, or swapped for a plain motion if the text has no scene.
+    if (spec.scene != null) return buildScene(text, spec.style) ?: applyPreset("snap", text, spec.style)
     val source = spec.units
     val preset = PRESETS.firstOrNull { it.id == spec.motionId }
     if (preset != null) {

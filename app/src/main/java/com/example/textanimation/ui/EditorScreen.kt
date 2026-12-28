@@ -135,19 +135,22 @@ fun EditorScreen(model: EditorViewModel) {
                 ) {
                     Picker(
                         "Motion",
-                        PRESETS.firstOrNull { it.id == spec.motionId }?.name ?: "AI",
+                        PRESETS.firstOrNull { it.id == spec.motionId }?.name ?: if (spec.scene != null) "Kick scene" else "AI",
                         PRESETS,
                         { it.name },
                     ) { model.edit(spec.withMotion(it.id, state.text)) }
                     CommitSlider("Duration: %.1f s".format(spec.durationMs / 1000f), spec.durationMs.toFloat(), 500f..10_000f) {
                         model.edit(spec.withDuration(it.toLong()))
                     }
-                    CommitSlider("Delay between units: ${spec.staggerMs} ms", spec.staggerMs.toFloat(), 0f..1000f) {
-                        model.edit(spec.withStagger(it.toLong()))
-                    }
-                    Picker("Easing", spec.units.first().easing, EASINGS.toList(), { it }) { model.edit(spec.withEasing(it)) }
-                    Picker("Font", style.font.name.label(), FontChoice.entries, { it.name.label() }) {
-                        model.edit(spec.withStyle(style.copy(font = it)))
+                    // A scene times itself and draws its own letters.
+                    if (spec.scene == null) {
+                        CommitSlider("Delay between units: ${spec.staggerMs} ms", spec.staggerMs.toFloat(), 0f..1000f) {
+                            model.edit(spec.withStagger(it.toLong()))
+                        }
+                        Picker("Easing", spec.units.first().easing, EASINGS.toList(), { it }) { model.edit(spec.withEasing(it)) }
+                        Picker("Font", style.font.name.label(), FontChoice.entries, { it.name.label() }) {
+                            model.edit(spec.withStyle(style.copy(font = it)))
+                        }
                     }
                     CommitSlider("Text size", style.sizeFraction.toFloat(), 0.04f..0.4f) {
                         model.edit(spec.withStyle(style.copy(sizeFraction = it.toDouble())))

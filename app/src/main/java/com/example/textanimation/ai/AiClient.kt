@@ -106,7 +106,7 @@ class HttpAiClient(
             Protocol.OPENAI -> root.getValue("choices").jsonArray.first().jsonObject
                 .getValue("message").jsonObject.getValue("content").jsonPrimitive.content
         }
-        val spec = json.decodeFromString<AnimationSpec>(stripFences(reply)).copy(motionId = "ai")
+        val spec = json.decodeFromString<AnimationSpec>(stripFences(reply)).copy(motionId = "ai", scene = null)
         spec.takeIf { validateSpec(it).isEmpty() && sameText(it, text) }
     } catch (e: IllegalArgumentException) {
         null // Covers malformed JSON and wrong element types.

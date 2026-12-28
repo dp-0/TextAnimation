@@ -38,12 +38,17 @@ data class AnimUnit(
 )
 
 @Serializable
+data class Scene(val actionId: String, val actorIndex: Int)
+
+@Serializable
 data class AnimationSpec(
     val version: Int = 1,
     val motionId: String,
     val durationMs: Long,
     val style: TextStyle = TextStyle(),
     val units: List<AnimUnit>,
+    /** When set, the letters act out a word and per-unit keyframes are not used. */
+    val scene: Scene? = null,
 )
 
 val EASINGS = setOf("linear", "easeIn", "easeOut", "easeInOut", "bounce")

@@ -1,6 +1,8 @@
 package com.example.textanimation.spec
 
 import com.example.textanimation.config.LIMITS
+import com.example.textanimation.scene.KICK
+import com.example.textanimation.scene.rigFor
 
 private val COLOR = Regex("#[0-9A-Fa-f]{6}")
 
@@ -43,6 +45,14 @@ fun validateSpec(spec: AnimationSpec): List<String> {
             check(key.opacity in 0.0..1.0, "$kp.opacity", "must be 0..1")
             check(key.color == null || COLOR.matches(key.color), "$kp.color", "must be #RRGGBB")
         }
+    }
+    spec.scene?.let { scene ->
+        check(scene.actionId == KICK, "scene.actionId", "is not a known action")
+        check(
+            scene.actorIndex in 0 until spec.units.size - 1 && spec.units[scene.actorIndex].text.equals("K", true),
+            "scene.actorIndex", "must point at a K with a letter after it",
+        )
+        check(spec.units.all { rigFor(it.text) != null }, "scene", "has letters that cannot be drawn")
     }
     return errors
 }

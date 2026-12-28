@@ -1,5 +1,7 @@
 package com.example.textanimation.analysis
 
+import com.example.textanimation.scene.KICK
+import com.example.textanimation.scene.buildScene
 import com.example.textanimation.spec.AnimationSpec
 
 data class Suggestion(val presetId: String, val name: String, val reason: String, val spec: AnimationSpec)
@@ -38,7 +40,9 @@ fun suggest(text: String): List<Suggestion> {
     if ('?' in text) favor("stretch", 1, "A question suits a growing reveal")
     if (words.size > 6) favor("typewriter", 3, "Longer text is easier to read as it types")
 
-    return PRESETS.sortedByDescending { scores[it.id] ?: 0 }.take(4).map {
+    val scene = buildScene(text)?.let { Suggestion(KICK, "Kick", "The K kicks because you wrote \"kick\"", it) }
+    val motions = PRESETS.sortedByDescending { scores[it.id] ?: 0 }.take(if (scene == null) 4 else 3).map {
         Suggestion(it.id, it.name, reasons[it.id]?.second ?: "Works well with most text", applyPreset(it.id, text))
     }
+    return listOfNotNull(scene) + motions
 }
