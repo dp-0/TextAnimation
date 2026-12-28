@@ -63,3 +63,7 @@ fun AnimationSpec.withStyle(style: TextStyle): AnimationSpec = copy(style = styl
 
 /** Rebuilds the motion from a preset, keeping the look. */
 fun AnimationSpec.withMotion(presetId: String, text: String): AnimationSpec = applyPreset(presetId, text, style)
+
+/** True when the text would be drawn in the background's own color. */
+val AnimationSpec.hasHiddenText: Boolean
+    get() = style.color.equals(style.background, ignoreCase = true)
