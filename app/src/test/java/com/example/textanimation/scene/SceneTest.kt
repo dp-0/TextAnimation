@@ -15,7 +15,7 @@ class SceneTest {
         assertEquals(Scene("kick", 0), spec.scene)
         assertEquals(emptyList<String>(), validateSpec(spec))
     }
-    @Test fun anyCaseAndLaterWords() = assertEquals(1, buildScene("ik Kick")?.scene?.actorIndex?.minus(1))
+    @Test fun anyCaseAndLaterWords() = assertEquals(2, buildScene("ik Kick")!!.scene!!.actorIndex)
     @Test fun undrawnLettersOrNoKickGiveNothing() {
         assertNull(buildScene("KITE"))
         assertNull(buildScene("kick!"))
@@ -30,8 +30,9 @@ class SceneTest {
         val last = sceneFrame(spec, spec.durationMs)
         assertEquals(1, last.dots.size)
         val footX = last.lines[3].points.last().x
-        val targetLeft = last.lines[4].points.minOf { it.x }
-        assertTrue("$footX $targetLeft", footX + STROKE_WIDTH < targetLeft)
+        // The I leans, so measure it at its middle, the height the leg reaches.
+        val targetMiddle = last.lines[4].points.map { it.x }.average().toFloat()
+        assertTrue("$footX $targetMiddle", footX + STROKE_WIDTH < targetMiddle)
     }
     @Test fun sceneIsSuggestedFirst() = assertEquals("kick", suggest("KICK").first().presetId)
 }
