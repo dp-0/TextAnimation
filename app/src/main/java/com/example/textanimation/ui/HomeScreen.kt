@@ -19,6 +19,8 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +42,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.example.textanimation.ads.ConsentManager
 import com.example.textanimation.ads.HomeBanner
@@ -124,21 +129,34 @@ fun HomeScreen(
         topBar = { TopBar("Text Animation") },
     ) { inner ->
         Column(Modifier.fillMaxSize().padding(inner).consumeWindowInsets(inner).imePadding()) {
+            val problem = message ?: if (text.isNotBlank() && !usable) {
+                "Use up to ${LIMITS.MAX_TEXT_CHARS} English letters, numbers or basic punctuation"
+            } else {
+                null
+            }
+            // No label, so the placeholder shows before the box is tapped.
             OutlinedTextField(
                 value = text,
                 onValueChange = model::setText,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).onFocusChanged { focused = it.isFocused },
-                label = { Text("Type your text") },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .semantics { contentDescription = "Your text" }
+                    .onFocusChanged { focused = it.isFocused },
+                textStyle = MaterialTheme.typography.headlineSmall,
+                placeholder = { Text(SAMPLE, style = MaterialTheme.typography.headlineSmall) },
+                trailingIcon = if (text.isEmpty()) null else {
+                    { SymbolButton("✕", "Clear text") { model.setText("") } }
+                },
+                shape = RoundedCornerShape(20.dp),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 maxLines = 4,
-                placeholder = { Text("Nepal") },
-                isError = message != null || (text.isNotBlank() && !usable),
+                isError = problem != null,
                 supportingText = {
-                    val problem = message ?: if (text.isNotBlank() && !usable) {
-                        "Use up to ${LIMITS.MAX_TEXT_CHARS} English letters, numbers or basic punctuation"
-                    } else {
-                        null
+                    Row(Modifier.fillMaxWidth()) {
+                        Text(problem ?: "A full stop, comma or new line starts a new part", Modifier.weight(1f))
+                        Text("${text.length}/${LIMITS.MAX_TEXT_CHARS}", Modifier.padding(start = 8.dp))
                     }
-                    Text(problem ?: "${text.length}/${LIMITS.MAX_TEXT_CHARS} · a full stop, comma or new line starts a new part")
                 },
             )
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
