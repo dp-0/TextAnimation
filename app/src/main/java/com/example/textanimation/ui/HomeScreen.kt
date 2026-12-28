@@ -25,7 +25,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +53,7 @@ import com.example.textanimation.settings.ClipSize
 import com.example.textanimation.spec.AnimationSpec
 import com.example.textanimation.spec.TextStyle
 import kotlin.random.Random
+import kotlinx.coroutines.delay
 
 private const val SAMPLE = "Hello"
 
@@ -78,8 +81,21 @@ fun HomeScreen(
     val busy by model.busy.collectAsState()
     val settings by model.appSettings.collectAsState(AppSettings())
     val adsReady by ConsentManager.ready.collectAsState()
-    // A new starting letter each time, kept across rotation so the cards do not jump.
-    val firstTurn = rememberSaveable { Random.nextInt(1000) }
+    // Decides which letter and colors each card gets. Kept across rotation so the cards do not jump.
+    var design by rememberSaveable { mutableStateOf(Random.nextInt(1000)) }
+    var refreshing by remember { mutableStateOf(false) }
+    // The new cards are instant; the spinner stays briefly so the refresh is seen.
+    LaunchedEffect(refreshing) {
+        if (refreshing) {
+            delay(400)
+            refreshing = false
+        }
+    }
+    fun refresh() {
+        // Never a multiple of the number of looks, so every card changes color.
+        design += 1 + Random.nextInt(LOOKS.size - 1)
+        refreshing = true
+    }
     var focused by remember { mutableStateOf(false) }
     val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val focus = LocalFocusManager.current
@@ -117,6 +133,7 @@ fun HomeScreen(
             )
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Pick an animation", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                SymbolButton("⟳", "New designs", onClick = ::refresh)
                 if (settings.aiEnabled) {
                     TextButton(
                         enabled = !busy && usable,
@@ -129,22 +146,28 @@ fun HomeScreen(
             }
             suggestions?.notice?.let { Text(it, Modifier.padding(horizontal = 16.dp)) }
 
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 150.dp),
+            PullToRefreshBox(
+                isRefreshing = refreshing,
+                onRefresh = ::refresh,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                if (ai != null) {
-                    item(key = "ai") { PreviewCard("AI pick", ai.spec, ClipSize.SQUARE) { open(ai.spec) } }
-                }
-                items(Animation.entries, key = { it.id }) { animation ->
-                    val spec = remember(shown, animation) {
-                        val look = LOOKS[(animation.ordinal + 1) % LOOKS.size]
-                        specWith(shown, animation, look, firstTurn + animation.ordinal)
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 150.dp),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (ai != null) {
+                        item(key = "ai") { PreviewCard("AI pick", ai.spec, ClipSize.SQUARE) { open(ai.spec) } }
                     }
-                    if (spec != null) PreviewCard(animation.title, spec, ClipSize.SQUARE) { open(spec) }
+                    items(Animation.entries, key = { it.id }) { animation ->
+                        val spec = remember(shown, animation, design) {
+                            val look = LOOKS[(animation.ordinal + design) % LOOKS.size]
+                            specWith(shown, animation, look, animation.ordinal + design)
+                        }
+                        if (spec != null) PreviewCard(animation.title, spec, ClipSize.SQUARE) { open(spec) }
+                    }
                 }
             }
             // Kept clear of the navigation bar, so a tap meant for a tab does not open an ad.
