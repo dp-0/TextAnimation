@@ -42,7 +42,7 @@ class TextAnimationApp : Application() {
         }
     }
 
-    val adManager by lazy { AdManager(AdMobInterstitial { activity.get() }) { !hasNetwork() } }
+    val adManager by lazy { AdManager(AdMobInterstitial { activity.get() }, { !hasNetwork() }) }
 
     fun hasNetwork(): Boolean {
         val connectivity = getSystemService(ConnectivityManager::class.java)
