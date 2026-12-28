@@ -14,29 +14,26 @@ private class Figure(
     val legLength: Float,
     /** How far up the torso the arm joins: 0 at the hip. */
     val shoulder: Float,
-    val head: Float,
 ) {
     fun mix(to: Figure, f: Float): Figure {
         fun m(a: Float, b: Float) = a + (b - a) * f
         return Figure(
             m(hipX, to.hipX), m(hipY, to.hipY), m(torso, to.torso), m(torsoLength, to.torsoLength),
             m(stand, to.stand), m(standLength, to.standLength), m(arm, to.arm), m(armLength, to.armLength),
-            m(leg, to.leg), m(legLength, to.legLength), m(shoulder, to.shoulder), m(head, to.head),
+            m(leg, to.leg), m(legLength, to.legLength), m(shoulder, to.shoulder),
         )
     }
 }
 
-// REST is exactly the letter K.
-private val REST = Figure(0f, 0.55f, -90f, 0.55f, 90f, 0.45f, -42.5f, 0.81f, 36f, 0.77f, 0f, 0f)
-private val STANDING = Figure(0.08f, 0.55f, -92f, 0.55f, 100f, 0.47f, 35f, 0.48f, 75f, 0.47f, 0.75f, 1f)
-private val WINDUP = Figure(0.02f, 0.55f, -68f, 0.55f, 88f, 0.46f, 172f, 0.50f, 142f, 0.55f, 0.75f, 1f)
-private val STRIKE = Figure(0.24f, 0.53f, -132f, 0.56f, 101f, 0.50f, 325f, 0.50f, -4f, 0.72f, 0.70f, 1f)
-private val HELD = Figure(0.22f, 0.54f, -128f, 0.56f, 100f, 0.49f, 322f, 0.50f, -2f, 0.70f, 0.70f, 1f)
+private val STANDING = Figure(0.08f, 0.55f, -92f, 0.55f, 100f, 0.47f, 35f, 0.48f, 75f, 0.47f, 0.75f)
+private val WINDUP = Figure(0.02f, 0.55f, -68f, 0.55f, 88f, 0.46f, 172f, 0.50f, 142f, 0.55f, 0.75f)
+private val STRIKE = Figure(0.24f, 0.53f, -132f, 0.56f, 101f, 0.50f, 325f, 0.50f, -4f, 0.72f, 0.70f)
+private val HELD = Figure(0.22f, 0.54f, -128f, 0.56f, 100f, 0.49f, 322f, 0.50f, -2f, 0.70f, 0.70f)
 
 private class Key<T>(val at: Float, val value: T)
 
 private val KICKER = listOf(
-    Key(0f, REST), Key(0.18f, REST), Key(0.32f, STANDING), Key(0.48f, WINDUP),
+    Key(0.32f, STANDING), Key(0.48f, WINDUP),
     Key(0.57f, STRIKE), Key(0.72f, HELD), Key(1f, HELD),
 )
 
@@ -66,6 +63,27 @@ private fun <T> sample(keys: List<Key<T>>, progress: Float, mix: (T, T, Float) -
     return mix(a.value, b.value, t * t * (3 - 2 * t))
 }
 
+// The letter turns into the figure between these two moments.
+private const val MORPH_FROM = 0.18f
+private const val MORPH_TO = 0.32f
+
+/** The figure was posed for a K; narrower and wider letters line up their right edge with it. */
+private const val FIGURE_WIDTH = 0.62f
+
+private fun smooth(t: Float) = t.coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
+
+private fun limbs(f: Figure, offset: Float): List<List<Pt>> {
+    val hip = Pt(offset + f.hipX, f.hipY)
+    val neck = polar(hip, f.torso, f.torsoLength)
+    val shoulder = polar(hip, f.torso, f.torsoLength * f.shoulder)
+    return listOf(
+        listOf(hip, neck),
+        listOf(hip, polar(hip, f.stand, f.standLength)),
+        listOf(shoulder, polar(shoulder, f.arm, f.armLength)),
+        listOf(hip, polar(hip, f.leg, f.legLength)),
+    )
+}
+
 private const val HEAD_RADIUS = 0.19f
 private const val HEAD_GAP = 0.30f
 private val IMPACT_ANGLES = listOf(-125f, -95f, -65f, -30f, 30f, 65f, 95f, 125f)
@@ -74,23 +92,38 @@ private val IMPACT_ANGLES = listOf(-125f, -95f, -65f, -30f, 30f, 65f, 95f, 125f)
 internal fun kickFrame(rigs: List<Rig>, lefts: List<Float>, actor: Int, progress: Float): Pair<List<Line>, List<Dot>> {
     val lines = mutableListOf<Line>()
     val dots = mutableListOf<Dot>()
+    val morph = smooth((progress - MORPH_FROM) / (MORPH_TO - MORPH_FROM))
+    // Letters before the kicker step back to make room for its head and body.
+    val room = (maxOf(0f, FIGURE_WIDTH - rigs[actor].width) + 0.25f) * morph
     rigs.forEachIndexed { i, rig ->
         val left = lefts[i]
         if (i == actor) {
-            val f = sample(KICKER, progress, Figure::mix)
-            val hip = Pt(left + f.hipX, f.hipY)
-            val neck = polar(hip, f.torso, f.torsoLength)
-            val shoulder = polar(hip, f.torso, f.torsoLength * f.shoulder)
-            lines += Line(listOf(hip, neck))
-            lines += Line(listOf(hip, polar(hip, f.stand, f.standLength)))
-            lines += Line(listOf(shoulder, polar(shoulder, f.arm, f.armLength)))
-            lines += Line(listOf(hip, polar(hip, f.leg, f.legLength)))
-            if (f.head > 0.01f) dots += Dot(polar(neck, f.torso, HEAD_GAP), HEAD_RADIUS * f.head)
+            val offset = rig.width - FIGURE_WIDTH
+            val figure = sample(KICKER, progress, Figure::mix)
+            val pose = limbs(figure, offset)
+            val strokes = when {
+                morph <= 0f -> rig.strokes
+                morph >= 1f -> pose
+                else -> {
+                    val from = piecesFor(rig.strokes, limbs(STANDING, offset))
+                    from.zip(pose) { piece, limb ->
+                        resample(piece, 16).zip(resample(limb, 16)) { p, q ->
+                            Pt(p.x + (q.x - p.x) * morph, p.y + (q.y - p.y) * morph)
+                        }
+                    }
+                }
+            }
+            strokes.forEach { stroke -> lines += Line(stroke.map { Pt(left + it.x, it.y) }) }
+            if (morph > 0.01f) {
+                val (hip, neck) = pose[0]
+                val head = polar(neck, figure.torso, HEAD_GAP)
+                dots += Dot(Pt(left + head.x, head.y), HEAD_RADIUS * morph)
+            }
         } else {
             val move = when {
                 i == actor + 1 -> sample(TARGET, progress, Move::mix)
                 i > actor + 1 -> sample(BEHIND, progress, Move::mix)
-                else -> Move()
+                else -> Move(-room)
             }
             val centre = Pt(rig.width / 2, 0.5f)
             rig.strokes.forEach { stroke ->

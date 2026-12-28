@@ -51,6 +51,7 @@ import com.example.textanimation.editor.withEasing
 import com.example.textanimation.editor.withMotion
 import com.example.textanimation.editor.withStagger
 import com.example.textanimation.editor.withStyle
+import com.example.textanimation.scene.kickActors
 import com.example.textanimation.settings.AppSettings
 import com.example.textanimation.settings.ClipSize
 import com.example.textanimation.settings.ExportFormat
@@ -141,6 +142,12 @@ fun EditorScreen(model: EditorViewModel) {
                     ) { model.edit(spec.withMotion(it.id, state.text)) }
                     CommitSlider("Duration: %.1f s".format(spec.durationMs / 1000f), spec.durationMs.toFloat(), 500f..10_000f) {
                         model.edit(spec.withDuration(it.toLong()))
+                    }
+                    spec.scene?.let { scene ->
+                        fun title(i: Int) = "${spec.units[i].text} (letter ${i + 1})"
+                        Picker("Who kicks", title(scene.actorIndex), kickActors(spec), ::title) {
+                            model.edit(spec.copy(scene = scene.copy(actorIndex = it)))
+                        }
                     }
                     // A scene times itself and draws its own letters.
                     if (spec.scene == null) {

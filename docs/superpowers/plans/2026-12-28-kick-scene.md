@@ -2,7 +2,7 @@
 
 **Goal:** Typing "KICK" gives a scene where the K becomes a character and kicks the I, in preview and export.
 **Spec:** `docs/superpowers/specs/2026-12-28-letter-characters-design.md` (milestone 1)
-**Constraints:** the user builds and tests; no Gradle runs while implementing. Only letters K, I, C.
+**Constraints:** the user builds and tests; no Gradle runs while implementing. A–Z, a–z, digits and basic punctuation are drawn.
 
 - [ ] `AnimationSpec.scene: Scene(actionId, actorIndex)`, validated in `SpecValidator`.
 - [ ] `scene/Rigs.kt` (letter strokes), `scene/KickScene.kt` (poses), `scene/Scenes.kt` (`buildScene`, `sceneFrame`).

@@ -16,6 +16,15 @@ private const val LETTER_GAP = 0.20f
 private const val WORD_GAP = 0.45f
 private const val SCENE_MS = 3000L
 
+/** A scene is one line, so longer text would be too small to read. */
+private const val MAX_SCENE_LETTERS = 16
+private val KICK_WORD = Regex("kick(s|ed|ing)?[!?.,]*", RegexOption.IGNORE_CASE)
+
+/** The letters that can kick: each needs a neighbour in the same word to hit. */
+fun kickActors(spec: AnimationSpec): List<Int> = (0 until spec.units.size - 1).filter {
+    spec.units[it].text.single().isLetter() && !spec.units[it + 1].spaceBefore
+}
+
 /** Scenes start black on off-white. */
 val SCENE_STYLE = TextStyle(color = "#000000", background = "#FAFAFA")
 
@@ -26,13 +35,13 @@ class Dot(val centre: Pt, val radius: Float)
 /** [width] is the resting width of the text, in cap heights. */
 class SceneFrame(val lines: List<Line>, val dots: List<Dot>, val width: Float)
 
-/** Null unless the text has the word "kick" and we can draw every letter of it. */
+/** Null unless the text is short, has a form of "kick", and we can draw every character of it. */
 fun buildScene(text: String, style: TextStyle = SCENE_STYLE): AnimationSpec? {
     if (text.length > LIMITS.MAX_TEXT_CHARS) return null
     val pieces = splitPieces(text, UnitMode.LETTER)
-    if (pieces.any { rigFor(it.text) == null }) return null
+    if (pieces.size > MAX_SCENE_LETTERS || pieces.any { rigFor(it.text) == null }) return null
     val words = text.trim().split(Regex("\\s+"))
-    val word = words.indexOfFirst { it.equals(KICK, ignoreCase = true) }
+    val word = words.indexOfFirst { KICK_WORD.matches(it) }
     if (word < 0) return null
     // The word's first letter is its K.
     val actor = words.take(word).sumOf { it.length }

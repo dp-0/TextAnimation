@@ -17,9 +17,29 @@ class SceneTest {
     }
     @Test fun anyCaseAndLaterWords() = assertEquals(2, buildScene("ik Kick")!!.scene!!.actorIndex)
     @Test fun undrawnLettersOrNoKickGiveNothing() {
-        assertNull(buildScene("KITE"))
-        assertNull(buildScene("kick!"))
-        assertNull(buildScene("ick"))
+        assertNull(buildScene("kick é"))
+        assertNull(buildScene("kite"))
+        assertNull(buildScene("kick the football far away"))
+    }
+    @Test fun wordFormsAndPunctuationCount() {
+        for (text in listOf("kicks", "Kicked!", "KICKING", "kick the ball")) {
+            assertEquals(text, emptyList<String>(), validateSpec(buildScene(text)!!))
+        }
+    }
+    @Test fun everyLetterHasARig() = (('A'..'Z') + ('a'..'z') + ('0'..'9')).forEach {
+        assertTrue("$it", rigFor(it.toString()) != null)
+    }
+    @Test fun anyLetterWithANeighbourCanKick() {
+        val ball = buildScene("kick ball")!!
+        assertEquals(listOf(0, 1, 2, 4, 5, 6), kickActors(ball))
+        for (actor in kickActors(ball)) {
+            val chosen = ball.copy(scene = Scene("kick", actor))
+            assertEquals(emptyList<String>(), validateSpec(chosen))
+            for (time in listOf(0L, 750L, 3000L)) {
+                val points = sceneFrame(chosen, time).lines.flatMap { it.points }
+                assertTrue(points.all { it.x.isFinite() && it.y.isFinite() })
+            }
+        }
     }
     @Test fun startsAsPlainLetters() {
         val first = sceneFrame(spec, 0)
