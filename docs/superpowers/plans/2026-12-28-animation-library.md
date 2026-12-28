@@ -1,0 +1,15 @@
+# Animation library: Implementation Plan
+
+**Goal:** One library of animations that work on every character. The app picks a letter and an animation
+for each word; the user can change both.
+
+**Replaces:** the whole-text presets, keyframe specs, font text and the figure-based word actions.
+
+- `scene/Rigs.kt`: character shapes.
+- `scene/Actor.kt`: what an animation can do to a letter.
+- `scene/Animations.kt`: the library (`Animation`).
+- `scene/Scenes.kt`: automatic pick, layout, one frame. Words play one after another.
+- `spec/AnimationSpec.kt`: text, one `Act(actorIndex, animationId)` per word, duration, style.
+
+**Limits:** English letters, digits and basic punctuation only. Every animation starts and ends as plain text.
+The user builds and tests; nothing here has been compiled.

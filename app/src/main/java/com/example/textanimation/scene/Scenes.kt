@@ -1,103 +1,168 @@
 package com.example.textanimation.scene
 
 import com.example.textanimation.config.LIMITS
-import com.example.textanimation.spec.AnimUnit
+import com.example.textanimation.spec.Act
 import com.example.textanimation.spec.AnimationSpec
-import com.example.textanimation.spec.Keyframe
-import com.example.textanimation.spec.Scene
 import com.example.textanimation.spec.TextStyle
-import com.example.textanimation.spec.UnitMode
-import com.example.textanimation.spec.splitPieces
 
+/** Thickness of a letter stroke, in cap heights. */
 const val STROKE_WIDTH = 0.22f
-private const val LETTER_GAP = 0.20f
+private const val LETTER_STEP = STROKE_WIDTH + 0.20f
 private const val WORD_GAP = 0.45f
-private const val SCENE_MS = 3000L
+private const val LINE_STEP = 2.3f
+private const val MAX_FILL = 0.85f
+private const val WORD_MS = 3000L
 
-/** A scene is one line, so longer text would be too small to read. */
-private const val MAX_SCENE_LETTERS = 16
+/** Characters phone keyboards type that mean one we have drawn. */
+private val SAME_AS = mapOf("’" to "'", "‘" to "'", "“" to "\"", "”" to "\"", "…" to "...", "–" to "-", "—" to "-")
 
-/** Scenes start black on off-white. */
-val SCENE_STYLE = TextStyle(color = "#000000", background = "#FAFAFA")
-
-/** [width] is the resting width of the text, in cap heights. */
-class SceneFrame(val lines: List<Line>, val dots: List<Dot>, val width: Float)
-
-/** The characters of [spec] that can take the lead in [action]. */
-fun actorsFor(action: SceneAction, spec: AnimationSpec): List<Int> {
-    if (spec.units.isEmpty()) return emptyList()
-    // Everything grows together, so there is nobody to choose.
-    if (action == SceneAction.GROW) return listOf(0)
-    return spec.units.indices.filter { i ->
-        val letter = spec.units[i].text.singleOrNull()
-        // A kick needs a neighbour in the same word to hit.
-        letter != null && (letter.isLetter() || letter.toString() in action.preference) &&
-            (action != SceneAction.KICK || (i + 1 < spec.units.size && !spec.units[i + 1].spaceBefore))
-    }
+/** The words of [text] in characters we can draw, where there is a plain equivalent. */
+fun wordsOf(text: String): List<String> {
+    var plain = text
+    SAME_AS.forEach { (from, to) -> plain = plain.replace(from, to) }
+    return plain.split(Regex("\\s+")).filter { it.isNotEmpty() }
 }
 
-/** The best actor among [candidates]: by preference, then the earliest. */
-private fun cast(action: SceneAction, units: List<AnimUnit>, candidates: List<Int>): Int? {
-    if (action == SceneAction.SKIP) {
-        candidates.firstOrNull { it + 1 < units.size && !units[it + 1].spaceBefore && units[it + 1].text == units[it].text }
-            ?.let { return it }
-    }
-    return candidates.minByOrNull {
-        val rank = action.preference.indexOf(units[it].text)
-        if (rank < 0) Int.MAX_VALUE else rank
+fun canDraw(text: String) = wordsOf(text).all { word -> word.all { rigFor(it.toString()) != null } }
+
+/** Letters whose animation shows off best, strongest first. */
+private const val RANKING = "PKTVOMASWYZXGCJIRLBDEFHNQU"
+
+private val DEFAULTS = mapOf(
+    'A' to Animation.SPLIT, 'B' to Animation.PUFF, 'C' to Animation.CHOMP, 'D' to Animation.WIDE,
+    'E' to Animation.STRETCH, 'F' to Animation.HELLO, 'G' to Animation.SPIN, 'H' to Animation.JUMP,
+    'I' to Animation.STRETCH, 'J' to Animation.SWING, 'K' to Animation.KICK, 'L' to Animation.SLIDE,
+    'M' to Animation.WALK, 'N' to Animation.FLIP, 'O' to Animation.ROLL, 'P' to Animation.ZOOM,
+    'Q' to Animation.SHAKE, 'R' to Animation.WALK, 'S' to Animation.SLITHER, 'T' to Animation.HELICOPTER,
+    'U' to Animation.SKIP, 'V' to Animation.FLY, 'W' to Animation.WAVE, 'X' to Animation.SPIN,
+    'Y' to Animation.CHEER, 'Z' to Animation.SLEEP, '0' to Animation.ROLL,
+)
+
+/** The animation a character gets unless the user picks another. */
+fun defaultAnimation(character: Char): Animation =
+    DEFAULTS[character.uppercaseChar()] ?: if (character.isDigit()) Animation.SPIN else Animation.JUMP
+
+/** Positions in [word], best actor first. */
+fun rankedLetters(word: String): List<Int> = word.indices.sortedBy {
+    val rank = RANKING.indexOf(word[it].uppercaseChar())
+    when {
+        rank >= 0 -> rank
+        word[it].isDigit() -> RANKING.length
+        else -> RANKING.length + 1
     }
 }
 
 /**
- * A scene for [text], or null if it cannot have one. With no [action] given, the text must
- * contain an action word; the first one found is acted out.
+ * What [word] does. [choice] 0 is the app's own pick: the animation the word names, if it names one.
+ * Higher numbers move to other letters, then other animations.
  */
-fun buildScene(text: String, style: TextStyle = SCENE_STYLE, action: SceneAction? = null): AnimationSpec? {
-    if (text.isBlank() || text.length > LIMITS.MAX_TEXT_CHARS) return null
-    val pieces = splitPieces(text, UnitMode.LETTER)
-    if (pieces.size > MAX_SCENE_LETTERS || pieces.any { rigFor(it.text) == null }) return null
-    val words = text.trim().split(Regex("\\s+"))
-    var word = -1
-    var chosen = action
-    for ((i, candidate) in words.withIndex()) {
-        val found = SceneAction.entries.firstOrNull { it.matches(candidate) }
-        if (found != null && (action == null || found == action)) {
-            word = i
-            chosen = found
-            break
-        }
-    }
-    val acting = chosen ?: return null
-
-    val rest = listOf(Keyframe(t = 0.0), Keyframe(t = 1.0))
-    val spec = AnimationSpec(
-        motionId = acting.id,
-        durationMs = SCENE_MS,
-        style = style,
-        units = pieces.map { AnimUnit(it.text, it.spaceBefore, 0, SCENE_MS, "linear", rest) },
-    )
-    val start = words.take(maxOf(word, 0)).sumOf { it.length }
-    val inWord = if (word < 0) spec.units.indices else start until start + words[word].length
-    val everyone = actorsFor(acting, spec)
-    val actor = cast(acting, spec.units, everyone.filter { it in inWord })
-        ?: cast(acting, spec.units, everyone)
-        ?: return null
-    return spec.copy(scene = Scene(acting.id, actor))
+fun autoAct(word: String, choice: Int = 0): Act {
+    val ranked = rankedLetters(word)
+    val actor = ranked[choice % ranked.size]
+    val named = Animation.entries.firstOrNull { it.namedBy(word) }
+    val base = if (choice == 0 && named != null) named else defaultAnimation(word[actor])
+    val animation = Animation.entries[(base.ordinal + choice / ranked.size) % Animation.entries.size]
+    return Act(actor, animation.id)
 }
 
-/** What to draw at [timeMs]. The spec must have a valid scene. */
-fun sceneFrame(spec: AnimationSpec, timeMs: Long): SceneFrame {
-    val scene = requireNotNull(spec.scene)
-    val rigs = spec.units.map { requireNotNull(rigFor(it.text)) }
-    var x = 0f
-    val lefts = rigs.mapIndexed { i, rig ->
-        if (i > 0) x += STROKE_WIDTH + LETTER_GAP + if (spec.units[i].spaceBefore) WORD_GAP else 0f
-        val left = x
-        x += rig.width
-        left
+/** Null when the text is blank, too long, or has characters we have not drawn. */
+fun buildSpec(text: String, style: TextStyle = TextStyle(), choice: Int = 0): AnimationSpec? {
+    val words = wordsOf(text)
+    val joined = words.joinToString(" ")
+    if (words.isEmpty() || joined.length > LIMITS.MAX_TEXT_CHARS || !canDraw(joined)) return null
+    return AnimationSpec(joined, words.map { autoAct(it, choice) }, durationFor(words.size), style)
+}
+
+fun durationFor(words: Int): Long = (words * WORD_MS).coerceAtMost(LIMITS.MAX_CLIP_MS)
+
+/** One frame in canvas pixels. [cap] is the height of a capital. */
+class SceneFrame(val lines: List<Line>, val dots: List<Dot>, val cap: Float)
+
+/** Where a word sits, in cap heights: x from the text's centre line, y from the top of the first line. */
+private class Placed(val rigs: List<Rig>, val lefts: List<Float>, val row: Int)
+
+private fun wordWidth(rigs: List<Rig>) = rigs.sumOf { it.width.toDouble() }.toFloat() + LETTER_STEP * (rigs.size - 1)
+
+private fun wrap(words: List<List<Rig>>, widest: Float): List<Placed> {
+    val rows = mutableListOf(mutableListOf<List<Rig>>())
+    var used = 0f
+    for (rigs in words) {
+        val width = wordWidth(rigs)
+        val extra = if (rows.last().isEmpty()) width else LETTER_STEP + WORD_GAP + width
+        if (rows.last().isNotEmpty() && used + extra > widest) {
+            rows.add(mutableListOf(rigs))
+            used = width
+        } else {
+            rows.last().add(rigs)
+            used += extra
+        }
     }
-    val progress = (timeMs.toFloat() / spec.durationMs).coerceIn(0f, 1f)
-    val stage = Stage(rigs, lefts, x, scene.actorIndex, progress)
-    stage.play(requireNotNull(SceneAction.of(scene.actionId)))
-    return SceneFrame(stage.lines, stage.dots, x)
+    return rows.flatMapIndexed { row, rowWords ->
+        val total = rowWords.sumOf { wordWidth(it).toDouble() }.toFloat() + (LETTER_STEP + WORD_GAP) * (rowWords.size - 1)
+        var x = -total / 2
+        rowWords.map { rigs ->
+            val lefts = rigs.map { rig -> x.also { x += rig.width + LETTER_STEP } }
+            x += WORD_GAP
+            Placed(rigs, lefts, row)
+        }
+    }
+}
+
+/** What to draw at [timeMs] on a canvas of [width] by [height] pixels. The spec must be valid. */
+fun sceneFrame(spec: AnimationSpec, timeMs: Long, width: Int, height: Int): SceneFrame {
+    val words = wordsOf(spec.text).map { word -> word.map { requireNotNull(rigFor(it.toString())) } }
+
+    // The largest size up to the chosen one at which everything fits.
+    var cap = (spec.style.sizeFraction * height * 1.5).toFloat()
+    var placed: List<Placed>
+    while (true) {
+        val widest = MAX_FILL * width / cap
+        placed = wrap(words, widest)
+        val rows = placed.last().row + 1
+        val fits = words.all { wordWidth(it) <= widest } && ((rows - 1) * LINE_STEP + 1) * cap <= MAX_FILL * height
+        if (fits || cap <= 2f) break
+        cap *= 0.9f
+    }
+    val rows = placed.last().row + 1
+    val originX = (spec.style.positionX * width).toFloat()
+    val originY = (spec.style.positionY * height).toFloat() - ((rows - 1) * LINE_STEP + 1) * cap / 2
+
+    // One word at a time, each in an equal share of the clip.
+    val slot = spec.durationMs.toFloat() / words.size
+    val active = (timeMs / slot).toInt().coerceIn(0, words.size - 1)
+    val progress = ((timeMs - active * slot) / slot).coerceIn(0f, 1f)
+    val act = spec.acts[active]
+    val star = placed[active]
+    val left = star.lefts[act.actorIndex]
+    val top = star.row * LINE_STEP
+    val actor = Actor(
+        rig = star.rigs[act.actorIndex],
+        viewCentre = Pt((width / 2f - originX) / cap - left, (height / 2f - originY) / cap - top),
+        viewWidth = width / cap,
+        viewHeight = height / cap,
+    )
+    requireNotNull(Animation.of(act.animationId)).play(actor, progress)
+
+    val lines = mutableListOf<Line>()
+    val dots = mutableListOf<Dot>()
+    fun pixel(x: Float, y: Float) = Pt(originX + x * cap, originY + y * cap)
+
+    placed.forEachIndexed { w, word ->
+        word.rigs.forEachIndexed { i, rig ->
+            if (w == active && i == act.actorIndex) return@forEachIndexed
+            val x = word.lefts[i]
+            val y = word.row * LINE_STEP
+            val after = x > left
+            var dx = if (word.row == star.row) (if (after) actor.roomRight else -actor.roomLeft) else 0f
+            dx += (if (after) 1 else -1) * actor.viewWidth * actor.clear
+            val nudge = if (w == active && i == act.actorIndex + 1) actor.next else Nudge()
+            val move = Actor(rig, Pt(0f, 0f), 0f, 0f)
+            move.draw(change = move.transform(dx = dx + nudge.dx, dy = nudge.dy, degrees = nudge.degrees))
+            move.lines.forEach { line -> lines += Line(line.points.map { pixel(x + it.x, y + it.y) }) }
+        }
+    }
+    // The actor goes on top.
+    actor.lines.forEach { line -> lines += Line(line.points.map { pixel(left + it.x, top + it.y) }, line.weight) }
+    actor.dots.forEach { dots += Dot(pixel(left + it.centre.x, top + it.centre.y), it.radius * cap) }
+    return SceneFrame(lines, dots, cap)
 }

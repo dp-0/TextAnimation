@@ -5,6 +5,7 @@ import com.example.textanimation.ai.AiConfig
 import com.example.textanimation.ai.AiResult
 import com.example.textanimation.ai.Protocol
 import com.example.textanimation.ai.Reason
+import com.example.textanimation.scene.buildSpec
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -44,10 +45,10 @@ class SuggestionServiceTest {
         assertTrue(result.items.isNotEmpty())
     }
     @Test fun aiPickComesFirst() = runTest {
-        fake.result = AiResult.Ok(applyPreset("snap", "Hi").copy(motionId = "ai"))
+        fake.result = AiResult.Ok(buildSpec("Hi")!!)
         val result = service.get("Hi", config, false)
         assertEquals(Source.AI, result.source)
-        assertEquals("ai", result.items.first().presetId)
+        assertEquals("ai", result.items.first().id)
         assertTrue(result.items.size > 1)
     }
 }

@@ -11,7 +11,7 @@ import com.example.textanimation.ai.AiResult
 import com.example.textanimation.ai.Reason
 import com.example.textanimation.analysis.Source
 import com.example.textanimation.analysis.SuggestionService
-import com.example.textanimation.analysis.applyPreset
+import com.example.textanimation.scene.buildSpec
 import com.example.textanimation.export.ClipExporter
 import com.example.textanimation.export.FileSaver
 import com.example.textanimation.export.FrameWriter
@@ -88,13 +88,19 @@ class EditorViewModelTest {
 
     private fun opened() = model().apply {
         setText("Hi")
-        open(applyPreset("snap", "Hi"))
+        open(buildSpec("Hi")!!)
     }
     private fun EditorViewModel.finishExport(): ExportUi = runBlocking {
         export(ExportFormat.GIF, ClipSize.SQUARE)
         withTimeout(5000) { export.first { it !is ExportUi.Ad && it !is ExportUi.Rendering } }
     }
 
+    @Test fun undrawableTextIsRefused() {
+        val model = model()
+        model.setText("नेपाल")
+        model.suggest()
+        assertEquals("Only English letters, numbers and basic punctuation can be animated", model.message.value)
+    }
     @Test fun blankTextAsksForText() {
         val model = model()
         model.suggest()
@@ -143,14 +149,14 @@ class EditorViewModelTest {
     }
     @Test fun stateSurvivesRecreation() {
         val model = opened()
-        model.edit(model.editor.value!!.spec.withDuration(3000))
+        model.edit(model.editor.value!!.spec.withDuration(4000))
         val restored = model(handle)
         assertEquals("Hi", restored.text.value)
         assertEquals(model.editor.value, restored.editor.value)
     }
     @Test fun matchingColorsStillEditable() {
         val model = opened()
-        model.edit(model.editor.value!!.spec.withStyle(TextStyle(color = "#000000")))
+        model.edit(model.editor.value!!.spec.withStyle(TextStyle(color = "#FAFAFA")))
         assertTrue(model.editor.value!!.spec.hasHiddenText)
     }
     @Test fun changingTextDropsOldSuggestions() = runBlocking {
@@ -163,9 +169,9 @@ class EditorViewModelTest {
     }
     @Test fun closingKeepsEditsInRecents() = runBlocking {
         val model = opened()
-        model.edit(model.editor.value!!.spec.withDuration(3000))
+        model.edit(model.editor.value!!.spec.withDuration(4000))
         model.close()
-        val clip = withTimeout(5000) { model.recents.first { it.firstOrNull()?.spec?.durationMs == 3000L } }
+        val clip = withTimeout(5000) { model.recents.first { it.firstOrNull()?.spec?.durationMs == 4000L } }
         assertEquals("Hi", clip.first().text)
     }
 }

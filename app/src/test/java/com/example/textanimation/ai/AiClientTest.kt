@@ -22,8 +22,7 @@ class AiClientTest {
     @Before fun start() = server.start()
     @After fun stop() = server.close()
 
-    private val specJson = """{"version":1,"motionId":"x","durationMs":1000,"units":[
-        {"text":"Hi","spaceBefore":false,"startMs":0,"durationMs":500,"easing":"linear","keyframes":[{"t":0},{"t":1}]}]}"""
+    private val specJson = """{"acts":[{"letter":0,"animation":"spin"}]}"""
 
     private fun envelope(p: Protocol, content: String): String {
         val c = JsonPrimitive(content).toString()
@@ -44,7 +43,7 @@ class AiClientTest {
         for (p in Protocol.entries) {
             reply(envelope(p, specJson))
             val result = suggest(p)
-            assertEquals("ai", (result as AiResult.Ok).spec.motionId)
+            assertEquals("spin", (result as AiResult.Ok).spec.acts.single().animationId)
         }
     }
     @Test fun stripsCodeFences() {
@@ -91,9 +90,13 @@ class AiClientTest {
         reply("<html>")
         assertEquals(failed(Reason.INVALID), suggest())
     }
-    @Test fun differentTextIsInvalid() {
-        reply(envelope(Protocol.ANTHROPIC, specJson))
-        assertEquals(failed(Reason.INVALID), suggest(text = "Bye"))
+    @Test fun letterOutsideTheWordIsInvalid() {
+        reply(envelope(Protocol.ANTHROPIC, specJson.replace("\"letter\":0", "\"letter\":5")))
+        assertEquals(failed(Reason.INVALID), suggest())
+    }
+    @Test fun unknownAnimationIsInvalid() {
+        reply(envelope(Protocol.ANTHROPIC, specJson.replace("spin", "melt")))
+        assertEquals(failed(Reason.INVALID), suggest())
     }
     @Test fun stallIsTimeout() {
         server.enqueue(MockResponse.Builder().headersDelay(2, TimeUnit.SECONDS).build())
@@ -116,9 +119,8 @@ class AiClientTest {
         assertFalse(isAllowedBaseUrl("ftp://x", true))
         assertFalse(isAllowedBaseUrl("", true))
     }
-    @Test fun wrongSpacingIsInvalid() {
-        val two = specJson.replace("\"text\":\"Hi\"", "\"text\":\"Hiyou\"")
-        reply(envelope(Protocol.ANTHROPIC, two))
+    @Test fun oneActPerWordIsRequired() {
+        reply(envelope(Protocol.ANTHROPIC, specJson))
         assertEquals(failed(Reason.INVALID), suggest(text = "Hi you"))
     }
 }

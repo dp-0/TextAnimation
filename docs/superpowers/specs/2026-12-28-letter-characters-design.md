@@ -1,5 +1,7 @@
 # Letter characters: Design (draft for approval)
 
+> **Superseded in part (2026-12-28):** animation now comes from one library that works on every character. See `docs/superpowers/plans/2026-12-28-animation-library.md`.
+
 Date: 2026-12-28
 Status: Draft. Nothing is built yet.
 Extends: `docs/design/2026-12-28-text-animation-app-design.md`

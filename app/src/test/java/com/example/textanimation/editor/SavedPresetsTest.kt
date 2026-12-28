@@ -1,7 +1,8 @@
 package com.example.textanimation.editor
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
-import com.example.textanimation.analysis.applyPreset
+import com.example.textanimation.scene.buildSpec
+import com.example.textanimation.spec.TextStyle
 import com.example.textanimation.spec.validateSpec
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,23 +22,19 @@ class SavedPresetsTest {
     private val scope = CoroutineScope(Dispatchers.IO + Job())
     @After fun stop() = scope.cancel()
 
-    @Test fun appliesToLongerText() {
-        for (spec in listOf(applyPreset("snap", "Hi"), applyPreset("snap", "Hi").copy(motionId = "ai"))) {
-            val applied = SavedPreset("x", spec).applyTo("a much longer line of text")
-            assertEquals(emptyList<String>(), validateSpec(applied))
-            assertEquals(6, applied.units.size)
-        }
-    }
-    @Test fun keepsEditedTiming() {
-        val saved = SavedPreset("x", applyPreset("snap", "a b").withStagger(400).withEasing("linear"))
-        val applied = saved.applyTo("c d")
-        assertEquals(400, applied.staggerMs)
-        assertEquals("linear", applied.units.first().easing)
+    @Test fun keepsLookAnimationAndPace() {
+        val style = TextStyle(color = "#F44336")
+        val saved = SavedPreset("x", buildSpec("Nepal", style)!!.withDuration(2000))
+        val applied = saved.applyTo("my cat")
+        assertEquals(emptyList<String>(), validateSpec(applied))
+        assertEquals(style, applied.style)
+        assertEquals(listOf("zoom", "zoom"), applied.acts.map { it.animationId })
+        assertEquals(4000, applied.durationMs)
     }
     @Test fun keepsTenRecents() = runBlocking {
         val store = PreferenceDataStoreFactory.create(scope = scope) { File(folder.root, "l.preferences_pb") }
         val library = Library(store)
-        repeat(11) { library.addRecent(RecentClip("t$it", applyPreset("snap", "t$it"))) }
+        repeat(11) { library.addRecent(RecentClip("t$it", buildSpec("t$it")!!)) }
         val recents = library.recents.first()
         assertEquals(10, recents.size)
         assertEquals("t10", recents.first().text)

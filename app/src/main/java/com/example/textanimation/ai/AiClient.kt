@@ -1,10 +1,13 @@
 package com.example.textanimation.ai
 
 import com.example.textanimation.net.isAllowedBaseUrl
+import com.example.textanimation.scene.buildSpec
+import com.example.textanimation.spec.Act
 import com.example.textanimation.spec.AnimationSpec
 import com.example.textanimation.spec.validateSpec
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
@@ -25,6 +28,12 @@ import java.util.concurrent.TimeUnit
 private val json = Json { ignoreUnknownKeys = true }
 private val JSON_TYPE = "application/json".toMediaType()
 private const val MAX_REPLY_BYTES = 2_000_000L
+
+@Serializable
+private data class Reply(val acts: List<ReplyAct>)
+
+@Serializable
+private data class ReplyAct(val letter: Int, val animation: String)
 
 /** Nothing here is logged: requests, keys and replies stay private. */
 class HttpAiClient(
@@ -106,8 +115,8 @@ class HttpAiClient(
             Protocol.OPENAI -> root.getValue("choices").jsonArray.first().jsonObject
                 .getValue("message").jsonObject.getValue("content").jsonPrimitive.content
         }
-        val spec = json.decodeFromString<AnimationSpec>(stripFences(reply)).copy(motionId = "ai", scene = null)
-        spec.takeIf { validateSpec(it).isEmpty() && sameText(it, text) }
+        val acts = json.decodeFromString<Reply>(stripFences(reply)).acts.map { Act(it.letter, it.animation) }
+        buildSpec(text)?.copy(acts = acts)?.takeIf { validateSpec(it).isEmpty() }
     } catch (e: IllegalArgumentException) {
         null // Covers malformed JSON and wrong element types.
     } catch (e: NoSuchElementException) {
@@ -118,11 +127,5 @@ class HttpAiClient(
         val trimmed = reply.trim()
         if (!trimmed.startsWith("```")) return trimmed
         return trimmed.substringAfter('\n').substringBeforeLast("```")
-    }
-
-    /** The units must spell the typed text, with spaces in the same places. */
-    private fun sameText(spec: AnimationSpec, text: String): Boolean {
-        val spelled = spec.units.mapIndexed { i, unit -> if (i > 0 && unit.spaceBefore) " ${unit.text}" else unit.text }
-        return spelled.joinToString("") == text.trim().split(Regex("\\s+")).joinToString(" ")
     }
 }

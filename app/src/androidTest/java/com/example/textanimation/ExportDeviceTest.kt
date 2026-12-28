@@ -4,7 +4,7 @@ import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.example.textanimation.analysis.applyPreset
+import com.example.textanimation.scene.buildSpec
 import com.example.textanimation.export.ClipExporter
 import com.example.textanimation.export.ExportResult
 import com.example.textanimation.export.GifWriter
@@ -24,7 +24,7 @@ class ExportDeviceTest {
     private val exporter = ClipExporter(File(context.cacheDir, "test-clips")) { format, spec, size, file ->
         if (format == ExportFormat.GIF) GifWriter(spec, size, file) else Mp4Writer(spec, size, file)
     }
-    private val spec = applyPreset("snap", "Hi 👍🏽 कि").copy(durationMs = 2000)
+    private val spec = buildSpec("Hi Nepal!")!!.copy(durationMs = 2000)
 
     private fun export(format: ExportFormat, size: ClipSize): File = runBlocking {
         val result = exporter.export(spec, format, size) {}

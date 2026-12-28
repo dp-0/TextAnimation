@@ -41,25 +41,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.example.textanimation.analysis.PRESETS
 import com.example.textanimation.editor.EditorViewModel
 import com.example.textanimation.editor.ExportUi
 import com.example.textanimation.editor.hasHiddenText
-import com.example.textanimation.editor.staggerMs
+import com.example.textanimation.editor.withAct
 import com.example.textanimation.editor.withDuration
-import com.example.textanimation.editor.withEasing
-import com.example.textanimation.editor.withMotion
-import com.example.textanimation.editor.withStagger
 import com.example.textanimation.editor.withStyle
-import com.example.textanimation.scene.SCENE_STYLE
-import com.example.textanimation.scene.SceneAction
-import com.example.textanimation.scene.actorsFor
-import com.example.textanimation.scene.buildScene
+import com.example.textanimation.scene.Animation
+import com.example.textanimation.scene.defaultAnimation
+import com.example.textanimation.scene.wordsOf
 import com.example.textanimation.settings.AppSettings
 import com.example.textanimation.settings.ClipSize
 import com.example.textanimation.settings.ExportFormat
-import com.example.textanimation.spec.EASINGS
-import com.example.textanimation.spec.FontChoice
+import com.example.textanimation.spec.Act
 
 private val SWATCHES = listOf(
     "#FFFFFF", "#000000", "#F44336", "#FF9800", "#FFEB3B",
@@ -84,6 +78,7 @@ fun EditorScreen(model: EditorViewModel) {
     val format = chosenFormat ?: settings.defaultFormat
     var exporting by rememberSaveable { mutableStateOf(false) }
     var naming by rememberSaveable { mutableStateOf(false) }
+    var chosenWord by rememberSaveable { mutableStateOf(0) }
 
     val saveVideo = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("video/mp4")) {
         model.save(it?.toString())
@@ -137,39 +132,26 @@ fun EditorScreen(model: EditorViewModel) {
                     Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    val words = wordsOf(spec.text)
+                    val index = chosenWord.coerceIn(0, words.lastIndex)
+                    val word = words[index]
+                    val act = spec.acts[index]
+                    if (words.size > 1) {
+                        Picker("Word", word, words.indices.toList(), { words[it] }) { chosenWord = it }
+                    }
+                    fun letter(i: Int) = "${word[i]} (letter ${i + 1})"
+                    Picker("Letter", letter(act.actorIndex), word.indices.toList(), ::letter) {
+                        // A new letter brings its own animation.
+                        model.edit(spec.withAct(index, Act(it, defaultAnimation(word[it]).id)))
+                    }
                     Picker(
-                        "Motion",
-                        if (spec.scene != null) "Off" else PRESETS.firstOrNull { it.id == spec.motionId }?.name ?: "AI",
-                        PRESETS,
-                        { it.name },
-                    ) { model.edit(spec.withMotion(it.id, state.text)) }
-                    CommitSlider("Duration: %.1f s".format(spec.durationMs / 1000f), spec.durationMs.toFloat(), 500f..10_000f) {
+                        "Animation",
+                        Animation.of(act.animationId)?.title.orEmpty(),
+                        Animation.entries,
+                        { it.title },
+                    ) { model.edit(spec.withAct(index, act.copy(animationId = it.id))) }
+                    CommitSlider("Duration: %.1f s".format(spec.durationMs / 1000f), spec.durationMs.toFloat(), 1000f..10_000f) {
                         model.edit(spec.withDuration(it.toLong()))
-                    }
-                    val acting = spec.scene?.let { SceneAction.of(it.actionId) }
-                    val look = if (spec.scene != null) spec.style else SCENE_STYLE.copy(sizeFraction = spec.style.sizeFraction)
-                    val scenes = remember(state.text, look) {
-                        SceneAction.entries.mapNotNull { action -> buildScene(state.text, look, action)?.let { action to it } }
-                    }
-                    if (scenes.isNotEmpty()) {
-                        Picker("Act out", acting?.title ?: "Off", scenes, { it.first.title }) { model.edit(it.second) }
-                    }
-                    val scene = spec.scene
-                    if (scene != null && acting != null && acting != SceneAction.GROW) {
-                        fun title(i: Int) = "${spec.units[i].text} (letter ${i + 1})"
-                        Picker("Who acts", title(scene.actorIndex), actorsFor(acting, spec), ::title) {
-                            model.edit(spec.copy(scene = scene.copy(actorIndex = it)))
-                        }
-                    }
-                    // A scene times itself and draws its own letters.
-                    if (spec.scene == null) {
-                        CommitSlider("Delay between units: ${spec.staggerMs} ms", spec.staggerMs.toFloat(), 0f..1000f) {
-                            model.edit(spec.withStagger(it.toLong()))
-                        }
-                        Picker("Easing", spec.units.first().easing, EASINGS.toList(), { it }) { model.edit(spec.withEasing(it)) }
-                        Picker("Font", style.font.name.label(), FontChoice.entries, { it.name.label() }) {
-                            model.edit(spec.withStyle(style.copy(font = it)))
-                        }
                     }
                     CommitSlider("Text size", style.sizeFraction.toFloat(), 0.04f..0.4f) {
                         model.edit(spec.withStyle(style.copy(sizeFraction = it.toDouble())))

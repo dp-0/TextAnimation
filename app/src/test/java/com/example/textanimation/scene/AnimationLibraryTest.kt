@@ -1,0 +1,72 @@
+package com.example.textanimation.scene
+
+import com.example.textanimation.spec.Act
+import com.example.textanimation.spec.AnimationSpec
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AnimationLibraryTest {
+    private val characters = ('A'..'Z') + ('a'..'z') + ('0'..'9') + "!?.,'-\":;()".toList()
+
+    private fun frame(spec: AnimationSpec, time: Long) = sceneFrame(spec, time, 1080, 1080)
+    private fun points(frame: SceneFrame) = frame.lines.flatMap { it.points }
+    private fun pick(text: String) = buildSpec(text)!!.let { text[it.acts[0].actorIndex] to it.acts[0].animationId }
+
+    @Test fun everyCharacterHasAShape() = characters.forEach { assertTrue("$it", rigFor(it.toString()) != null) }
+
+    @Test fun everyAnimationWorksOnEveryCharacter() {
+        for (animation in Animation.entries) for (character in characters) {
+            val spec = AnimationSpec("a${character}b", listOf(Act(1, animation.id)), 3000)
+            for (time in 0L..3000L step 100) {
+                val frame = frame(spec, time)
+                val all = points(frame) + frame.dots.map { it.centre }
+                assertTrue("$animation $character $time", all.all { it.x.isFinite() && it.y.isFinite() })
+            }
+        }
+    }
+
+    @Test fun everyAnimationStartsAndEndsAsPlainText() {
+        fun spec(animation: Animation) = AnimationSpec("Nepal", listOf(Act(2, animation.id)), 3000)
+        val plain = points(frame(spec(Animation.JUMP), 0))
+        for (animation in Animation.entries) for (time in listOf(0L, 3000L)) {
+            val frame = frame(spec(animation), time)
+            val now = points(frame)
+            assertTrue("$animation $time", frame.dots.isEmpty() && frame.lines.none { it.thin })
+            assertEquals("$animation $time", plain.size, now.size)
+            assertTrue("$animation $time", plain.zip(now).all { (a, b) -> distance(a, b) < 1f })
+        }
+    }
+
+    @Test fun nepalMakesThePSpinBig() {
+        assertEquals('p' to "zoom", pick("Nepal"))
+        val spec = buildSpec("Nepal")!!
+        fun height(time: Long) = points(frame(spec, time)).let { all -> all.maxOf { it.y } - all.minOf { it.y } }
+        assertTrue(height(1500) > 2.5f * height(0))
+    }
+
+    @Test fun aWordThatNamesAnAnimationGetsIt() {
+        assertEquals("jump", pick("jump").second)
+        assertEquals('k' to "kick", pick("kick"))
+        assertEquals("swing", pick("Swing!").second)
+    }
+
+    @Test fun eachWordGetsItsOwnTurn() {
+        val spec = buildSpec("Hi Nepal")!!
+        assertEquals(2, spec.acts.size)
+        assertEquals(6000, spec.durationMs)
+    }
+
+    @Test fun longTextStaysOnTheCanvas() {
+        val spec = buildSpec("the quick brown fox jumps over the lazy dog ".repeat(4).trim())!!
+        assertTrue(points(frame(spec, 0)).all { it.x in 0f..1080f && it.y in 0f..1080f })
+    }
+
+    @Test fun whatCannotBeDrawnGivesNothing() {
+        assertNull(buildSpec("  "))
+        assertNull(buildSpec("नेपाल"))
+        assertNull(buildSpec("a".repeat(201)))
+        assertEquals("It's...", buildSpec("It’s…")!!.text)
+    }
+}

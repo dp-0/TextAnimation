@@ -1,13 +1,13 @@
 package com.example.textanimation.editor
 
-import com.example.textanimation.analysis.applyPreset
 import com.example.textanimation.config.LIMITS
+import com.example.textanimation.spec.Act
 import com.example.textanimation.spec.AnimationSpec
 import com.example.textanimation.spec.TextStyle
 import com.example.textanimation.spec.validateSpec
 
 private const val MAX_HISTORY = 50
-private const val MIN_CLIP_MS = 200L
+private const val MIN_CLIP_MS = 1000L
 
 data class EditorState(
     val text: String,
@@ -29,47 +29,13 @@ data class EditorState(
         else copy(spec = future.first(), past = past + spec, future = future.drop(1))
 }
 
-/** Delay between one unit starting and the next. */
-val AnimationSpec.staggerMs: Long
-    get() = if (units.size < 2) 0 else (units[1].startMs - units[0].startMs).coerceAtLeast(0)
+fun AnimationSpec.withDuration(ms: Long): AnimationSpec = copy(durationMs = ms.coerceIn(MIN_CLIP_MS, LIMITS.MAX_CLIP_MS))
 
-/** Stretches or squeezes the whole timeline. */
-fun AnimationSpec.withDuration(ms: Long): AnimationSpec {
-    val total = ms.coerceIn(MIN_CLIP_MS, LIMITS.MAX_CLIP_MS)
-    return copy(
-        durationMs = total,
-        units = units.map {
-            val start = (it.startMs * total / durationMs).coerceIn(0, total - 1)
-            val length = (it.durationMs * total / durationMs).coerceIn(1, total - start)
-            it.copy(startMs = start, durationMs = length)
-        },
-    )
-}
+fun AnimationSpec.withStyle(style: TextStyle): AnimationSpec = copy(style = style)
 
-/** Restarts units [ms] apart, keeping their lengths and the pause at the end. */
-fun AnimationSpec.withStagger(ms: Long): AnimationSpec {
-    val longest = units.maxOf { it.durationMs }
-    val gaps = (units.size - 1).coerceAtLeast(1)
-    val stagger = ms.coerceIn(0, (LIMITS.MAX_CLIP_MS - longest) / gaps)
-    val hold = (durationMs - units.maxOf { it.startMs + it.durationMs }).coerceAtLeast(0)
-    val moved = units.mapIndexed { i, unit -> unit.copy(startMs = i * stagger) }
-    val end = moved.maxOf { it.startMs + it.durationMs }
-    return copy(units = moved, durationMs = (end + hold).coerceAtMost(LIMITS.MAX_CLIP_MS))
-}
+/** Changes what the word at [word] does. */
+fun AnimationSpec.withAct(word: Int, act: Act): AnimationSpec =
+    copy(acts = acts.mapIndexed { i, old -> if (i == word) act else old })
 
-fun AnimationSpec.withEasing(name: String): AnimationSpec = copy(units = units.map { it.copy(easing = name) })
-
-/** Picking a new text color also drops per-keyframe colors, which would otherwise hide the choice. */
-fun AnimationSpec.withStyle(style: TextStyle): AnimationSpec {
-    if (style.color == this.style.color) return copy(style = style)
-    return copy(style = style, units = units.map { unit ->
-        unit.copy(keyframes = unit.keyframes.map { it.copy(color = null) })
-    })
-}
-
-/** Rebuilds the motion from a preset, keeping the look. */
-fun AnimationSpec.withMotion(presetId: String, text: String): AnimationSpec = applyPreset(presetId, text, style)
-
-/** True when some unit comes to rest in the background's own color. */
 val AnimationSpec.hasHiddenText: Boolean
-    get() = units.any { (it.keyframes.last().color ?: style.color).equals(style.background, ignoreCase = true) }
+    get() = style.color.equals(style.background, ignoreCase = true)

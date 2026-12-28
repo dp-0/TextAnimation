@@ -11,6 +11,7 @@ import com.example.textanimation.export.ClipExporter
 import com.example.textanimation.export.ExportError
 import com.example.textanimation.export.ExportResult
 import com.example.textanimation.export.FileSaver
+import com.example.textanimation.scene.canDraw
 import com.example.textanimation.settings.AppSettings
 import com.example.textanimation.settings.ClipSize
 import com.example.textanimation.settings.ExportFormat
@@ -190,6 +191,7 @@ class EditorViewModel(
         _message.value = when {
             input.isEmpty() -> "Enter some text"
             _text.value.length > LIMITS.MAX_TEXT_CHARS -> "Text is limited to ${LIMITS.MAX_TEXT_CHARS} characters"
+            !canDraw(input) -> "Only English letters, numbers and basic punctuation can be animated"
             else -> null
         }
         return input.takeIf { _message.value == null }

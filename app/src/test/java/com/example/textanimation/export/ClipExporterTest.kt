@@ -1,6 +1,6 @@
 package com.example.textanimation.export
 
-import com.example.textanimation.analysis.applyPreset
+import com.example.textanimation.scene.buildSpec
 import com.example.textanimation.settings.ClipSize
 import com.example.textanimation.settings.ExportFormat
 import com.example.textanimation.spec.AnimationSpec
@@ -19,7 +19,7 @@ import java.util.concurrent.CountDownLatch
 
 class ClipExporterTest {
     @get:Rule val folder = TemporaryFolder()
-    private val spec = applyPreset("snap", "Hi").copy(durationMs = 1000)
+    private val spec = buildSpec("Hi")!!.copy(durationMs = 1000)
 
     private class Fake(val file: File, val onAdd: () -> Unit = {}) : FrameWriter {
         var frames = 0
