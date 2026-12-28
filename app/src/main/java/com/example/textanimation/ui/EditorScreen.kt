@@ -51,7 +51,10 @@ import com.example.textanimation.editor.withEasing
 import com.example.textanimation.editor.withMotion
 import com.example.textanimation.editor.withStagger
 import com.example.textanimation.editor.withStyle
-import com.example.textanimation.scene.kickActors
+import com.example.textanimation.scene.SCENE_STYLE
+import com.example.textanimation.scene.SceneAction
+import com.example.textanimation.scene.actorsFor
+import com.example.textanimation.scene.buildScene
 import com.example.textanimation.settings.AppSettings
 import com.example.textanimation.settings.ClipSize
 import com.example.textanimation.settings.ExportFormat
@@ -136,16 +139,25 @@ fun EditorScreen(model: EditorViewModel) {
                 ) {
                     Picker(
                         "Motion",
-                        PRESETS.firstOrNull { it.id == spec.motionId }?.name ?: if (spec.scene != null) "Kick scene" else "AI",
+                        if (spec.scene != null) "Off" else PRESETS.firstOrNull { it.id == spec.motionId }?.name ?: "AI",
                         PRESETS,
                         { it.name },
                     ) { model.edit(spec.withMotion(it.id, state.text)) }
                     CommitSlider("Duration: %.1f s".format(spec.durationMs / 1000f), spec.durationMs.toFloat(), 500f..10_000f) {
                         model.edit(spec.withDuration(it.toLong()))
                     }
-                    spec.scene?.let { scene ->
+                    val acting = spec.scene?.let { SceneAction.of(it.actionId) }
+                    val look = if (spec.scene != null) spec.style else SCENE_STYLE.copy(sizeFraction = spec.style.sizeFraction)
+                    val scenes = remember(state.text, look) {
+                        SceneAction.entries.mapNotNull { action -> buildScene(state.text, look, action)?.let { action to it } }
+                    }
+                    if (scenes.isNotEmpty()) {
+                        Picker("Act out", acting?.title ?: "Off", scenes, { it.first.title }) { model.edit(it.second) }
+                    }
+                    val scene = spec.scene
+                    if (scene != null && acting != null && acting != SceneAction.GROW) {
                         fun title(i: Int) = "${spec.units[i].text} (letter ${i + 1})"
-                        Picker("Who kicks", title(scene.actorIndex), kickActors(spec), ::title) {
+                        Picker("Who acts", title(scene.actorIndex), actorsFor(acting, spec), ::title) {
                             model.edit(spec.copy(scene = scene.copy(actorIndex = it)))
                         }
                     }

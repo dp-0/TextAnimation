@@ -1,8 +1,8 @@
 package com.example.textanimation.spec
 
 import com.example.textanimation.config.LIMITS
-import com.example.textanimation.scene.KICK
-import com.example.textanimation.scene.kickActors
+import com.example.textanimation.scene.SceneAction
+import com.example.textanimation.scene.actorsFor
 import com.example.textanimation.scene.rigFor
 
 private val COLOR = Regex("#[0-9A-Fa-f]{6}")
@@ -48,12 +48,13 @@ fun validateSpec(spec: AnimationSpec): List<String> {
         }
     }
     spec.scene?.let { scene ->
-        check(scene.actionId == KICK, "scene.actionId", "is not a known action")
+        val action = SceneAction.of(scene.actionId)
         val drawable = spec.units.all { rigFor(it.text) != null }
+        check(action != null, "scene.actionId", "is not a known action")
         check(drawable, "scene", "has characters that cannot be drawn")
         check(
-            drawable && scene.actorIndex in kickActors(spec),
-            "scene.actorIndex", "must be a letter with a neighbour to kick",
+            action != null && drawable && scene.actorIndex in actorsFor(action, spec),
+            "scene.actorIndex", "cannot take the lead in this action",
         )
     }
     return errors

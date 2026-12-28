@@ -6,7 +6,6 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
 import com.example.textanimation.scene.STROKE_WIDTH
-import com.example.textanimation.scene.THIN_WIDTH
 import com.example.textanimation.scene.sceneFrame
 import com.example.textanimation.spec.AnimationSpec
 import com.example.textanimation.spec.FontChoice
@@ -69,7 +68,7 @@ private fun drawScene(canvas: Canvas, spec: AnimationSpec, timeMs: Long, width: 
     paint.strokeCap = Paint.Cap.ROUND
     paint.strokeJoin = Paint.Join.ROUND
     for (line in frame.lines) {
-        paint.strokeWidth = (if (line.thin) THIN_WIDTH else STROKE_WIDTH) * cap
+        paint.strokeWidth = STROKE_WIDTH * line.weight * cap
         val path = Path()
         line.points.forEachIndexed { i, p ->
             val x = left + p.x * cap

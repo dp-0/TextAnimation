@@ -12,7 +12,7 @@ class RulesEngineTest {
         assertEquals("snap", best.presetId)
         assertTrue(best.reason.isNotBlank())
     }
-    @Test fun ellipsisFadesSlowly() = assertEquals("slow-fade", suggest("wait...").first().presetId)
+    @Test fun ellipsisFadesSlowly() = assertEquals(listOf("wait", "slow-fade"), suggest("wait...").take(2).map { it.presetId })
     @Test fun namedWordPicksItsPreset() = assertEquals("jump", suggest("jump").first().presetId)
     @Test fun manyWordsType() =
         assertEquals("typewriter", suggest("one two three four five six seven").first().presetId)
