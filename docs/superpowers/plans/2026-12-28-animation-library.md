@@ -27,5 +27,5 @@ animation and is told the style made for each character; the app keeps its own p
 **Library:** Settings opens a character library (`ui/LibraryScreen.kt`). Its tiles and the letter picker
 draw without a background (`ui/AnimationTiles.kt`).
 
-**Typewriter:** an option (`AnimationSpec.typewriter`) that types each word in, subtitle style, before its
-letter moves.
+**Typewriter:** an option (`AnimationSpec.typewriter`) that types the text in, subtitle style; each
+moving letter starts as the typing reaches it. On by default for more than three words.

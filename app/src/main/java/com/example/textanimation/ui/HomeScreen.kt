@@ -49,6 +49,7 @@ import com.example.textanimation.editor.EditorViewModel
 import com.example.textanimation.scene.Animation
 import com.example.textanimation.scene.buildSpec
 import com.example.textanimation.scene.specWith
+import com.example.textanimation.scene.withTypewriter
 import com.example.textanimation.settings.AppSettings
 import com.example.textanimation.settings.ClipSize
 import com.example.textanimation.spec.AnimationSpec
@@ -85,7 +86,8 @@ fun HomeScreen(
     // Decides which letter and colors each card gets. Kept across rotation so the cards do not jump.
     var design by rememberSaveable { mutableStateOf(Random.nextInt(1000)) }
     var refreshing by remember { mutableStateOf(false) }
-    var typewriter by rememberSaveable { mutableStateOf(false) }
+    // Null follows the text: on for longer sentences.
+    var typewriter by rememberSaveable { mutableStateOf<Boolean?>(null) }
     // The new cards are instant; the spinner stays briefly so the refresh is seen.
     LaunchedEffect(refreshing) {
         if (refreshing) {
@@ -105,6 +107,7 @@ fun HomeScreen(
     val usable = remember(text) { buildSpec(text) != null }
     // The grid always has something to show, even before anything is typed.
     val shown = if (usable) text else SAMPLE
+    val typed = typewriter ?: (buildSpec(shown)?.typewriter == true)
     val ai = suggestions?.items?.firstOrNull { it.id == "ai" }
 
     fun open(spec: AnimationSpec) {
@@ -148,8 +151,8 @@ fun HomeScreen(
                 }
             }
             FilterChip(
-                selected = typewriter,
-                onClick = { typewriter = !typewriter },
+                selected = typed,
+                onClick = { typewriter = !typed },
                 label = { Text("Typewriter") },
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
@@ -169,14 +172,14 @@ fun HomeScreen(
                 ) {
                     if (ai != null) {
                         item(key = "ai") {
-                            val spec = ai.spec.copy(typewriter = typewriter)
+                            val spec = ai.spec.withTypewriter(typed)
                             PreviewCard("AI pick", spec, ClipSize.SQUARE) { open(spec) }
                         }
                     }
                     items(Animation.entries, key = { it.id }) { animation ->
-                        val spec = remember(shown, animation, design, typewriter) {
+                        val spec = remember(shown, animation, design, typed) {
                             val look = LOOKS[(animation.ordinal + design) % LOOKS.size]
-                            specWith(shown, animation, look, animation.ordinal + design)?.copy(typewriter = typewriter)
+                            specWith(shown, animation, look, animation.ordinal + design)?.withTypewriter(typed)
                         }
                         if (spec != null) PreviewCard(animation.title, spec, ClipSize.SQUARE) { open(spec) }
                     }

@@ -71,13 +71,13 @@ class AnimationLibraryTest {
         assertTrue(spec.scenes.isEmpty())
         assertEquals(listOf("I love my country Nepal"), shotsOf(spec).map { it.spec.text })
         assertEquals(5, spec.acts.size)
-        assertEquals(15_000, spec.durationMs)
+        assertEquals(5450, spec.durationMs) // 23 characters typed, then the last letter's move.
     }
 
     @Test fun onlyPunctuationOrANewLineStartsANewPart() {
         val spec = buildSpec("Hello my friend, I am here.\nBye now")!!
         assertEquals(listOf("Hello my friend,", "I am here.", "Bye now"), shotsOf(spec).map { it.spec.text })
-        assertEquals(listOf(0L, 9000L, 18_000L), shotsOf(spec).map { it.startMs })
+        assertEquals(listOf(0L, 4400L, 7900L), shotsOf(spec).map { it.startMs })
     }
 
     @Test fun eachSceneIsShownAloneAndCanBeTapped() {
@@ -101,18 +101,26 @@ class AnimationLibraryTest {
         assertTrue(points(frame(spec.copy(acts = emptyList()), 3000)).isNotEmpty())
     }
 
-    @Test fun aTypewriterTypesEachWordBeforeItMoves() {
+    @Test fun sentencesOverThreeWordsTypeInByDefault() {
+        assertTrue(!buildSpec("one two three")!!.typewriter)
+        assertTrue(buildSpec("one two three four")!!.typewriter)
+    }
+
+    @Test fun aLetterMovesAsSoonAsItIsTyped() {
         val plain = buildSpec("Hi Nepal")!!
-        val typed = plain.copy(typewriter = true)
-        fun lines(spec: AnimationSpec, time: Long) = frame(spec, time).lines.size
-        assertEquals(1, lines(typed, 0)) // Only the cursor.
-        assertTrue(lines(typed, 2000) < lines(plain, 2000)) // "Nepal" is still to come.
-        assertEquals(lines(plain, 6000), lines(typed, 6000))
+        val typed = plain.withTypewriter(true)
+        assertEquals(3200, typed.durationMs)
+        assertEquals(1, frame(typed, 0).lines.size) // Only the cursor.
+        assertTrue(frame(typed, 600).lines.size < frame(plain, 0).lines.size) // Still typing...
+        val still = typed.copy(acts = emptyList())
+        fun highest(spec: AnimationSpec) = points(frame(spec, 600)).minOf { it.y }
+        assertTrue(highest(typed) < highest(still)) // ...with the i already stretching above the rest.
+        assertEquals(frame(plain, 6000).lines.size, frame(typed, 3200).lines.size)
     }
 
     @Test fun longTextStaysOnTheCanvas() {
         val spec = buildSpec("the quick brown fox jumps over the lazy dog ".repeat(4).trim())!!
-        assertTrue(points(frame(spec, 0)).all { it.x in 0f..1080f && it.y in 0f..1080f })
+        assertTrue(points(frame(spec, spec.durationMs)).all { it.x in 0f..1080f && it.y in 0f..1080f })
     }
 
     @Test fun whatCannotBeDrawnGivesNothing() {

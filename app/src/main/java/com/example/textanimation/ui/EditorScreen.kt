@@ -56,6 +56,7 @@ import com.example.textanimation.editor.withAct
 import com.example.textanimation.editor.withDuration
 import com.example.textanimation.editor.withStyle
 import com.example.textanimation.scene.shotsOf
+import com.example.textanimation.scene.withTypewriter
 import com.example.textanimation.settings.AppSettings
 import com.example.textanimation.settings.ClipSize
 import com.example.textanimation.settings.ExportFormat
@@ -181,8 +182,8 @@ fun EditorScreen(model: EditorViewModel) {
                     }
                     Section("Timing") {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Typewriter: words type in one by one", Modifier.weight(1f))
-                            Switch(spec.typewriter, onCheckedChange = { model.edit(spec.copy(typewriter = it)) })
+                            Text("Typewriter: letters move as they are typed", Modifier.weight(1f))
+                            Switch(spec.typewriter, onCheckedChange = { model.edit(spec.withTypewriter(it)) })
                         }
                         CommitSlider("Length: %.1f s".format(spec.durationMs / 1000f), spec.durationMs.toFloat(), 1000f..LIMITS.MAX_CLIP_MS.toFloat()) {
                             model.edit(spec.withDuration(it.toLong()))

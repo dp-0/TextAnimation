@@ -1,6 +1,7 @@
 package com.example.textanimation.editor
 
 import com.example.textanimation.scene.buildSpec
+import com.example.textanimation.scene.withTypewriter
 import com.example.textanimation.spec.TextStyle
 import com.example.textanimation.spec.validateSpec
 import org.junit.Assert.assertEquals
@@ -34,7 +35,7 @@ class EditorStateTest {
         assertEquals(3000, off.durationMs)
     }
     @Test fun aSecondLetterLengthensOnlyItsPart() {
-        val sentence = buildSpec("I love my country, Nepal")!!
+        val sentence = buildSpec("I love my country, Nepal")!!.withTypewriter(false)
         val on = sentence.withAct(2, "fly") // The l of "love", beside the o that already moves.
         assertEquals(listOf(15_000, 3000), on.scenes.map { it.weight })
         assertEquals(18_000, on.durationMs)

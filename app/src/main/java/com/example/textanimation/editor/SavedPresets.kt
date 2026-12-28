@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.example.textanimation.config.LIMITS
 import com.example.textanimation.scene.buildSpec
+import com.example.textanimation.scene.withTypewriter
 import com.example.textanimation.spec.AnimationSpec
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -30,8 +31,10 @@ fun SavedPreset.applyTo(text: String): AnimationSpec {
     val acts = if (spec.acts.isEmpty()) emptyList() else {
         fresh.acts.mapIndexed { i, act -> act.copy(animationId = spec.acts[i % spec.acts.size].animationId) }
     }
+    val fitted = fresh.copy(acts = acts).withTypewriter(spec.typewriter)
+    if (spec.typewriter) return fitted
     val pace = spec.durationMs / spec.acts.size.coerceAtLeast(1)
-    return fresh.copy(acts = acts, typewriter = spec.typewriter, durationMs = (pace * acts.size.coerceAtLeast(1)).coerceAtMost(LIMITS.MAX_CLIP_MS))
+    return fitted.copy( durationMs = (pace * acts.size.coerceAtLeast(1)).coerceAtMost(LIMITS.MAX_CLIP_MS))
 }
 
 private val json = Json { ignoreUnknownKeys = true }

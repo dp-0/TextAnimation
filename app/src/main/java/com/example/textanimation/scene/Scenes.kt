@@ -5,6 +5,7 @@ import com.example.textanimation.spec.Act
 import com.example.textanimation.spec.AnimationSpec
 import com.example.textanimation.spec.Scene
 import com.example.textanimation.spec.TextStyle
+import kotlin.math.ceil
 
 /** Thickness of a letter stroke, in cap heights. */
 const val STROKE_WIDTH = 0.22f
@@ -14,8 +15,11 @@ private const val LINE_STEP = 2.3f
 // Text fills less than the canvas, so limbs, jumps and swells have room.
 private const val MAX_FILL = 0.7f
 private const val ACT_MS = 3000L
-// The share of a letter's turn that a typewriter spends typing before the letter moves.
-private const val TYPING = 0.4f
+// A typewriter's pace, and how long each letter it reaches keeps moving.
+private const val TYPE_MS = 150L
+private const val MOVE_MS = 2000L
+private const val MAX_MOVE_SHARE = 0.6f
+private const val TYPED_FROM_WORDS = 4
 private const val CURSOR_WEIGHT = 0.5f
 
 /** Characters phone keyboards type that mean one we have drawn. */
@@ -82,7 +86,25 @@ fun buildSpec(text: String, style: TextStyle = TextStyle(), choice: Int = 0): An
     }
     val parts = partsOf(text)
     val scenes = if (parts.size == 1) emptyList() else parts.map { Scene(it.size, it.size * ACT_MS.toInt()) }
-    return AnimationSpec(joined, acts, durationFor(words.size), style, scenes)
+    val spec = AnimationSpec(joined, acts, durationFor(words.size), style, scenes)
+    // Longer sentences type in unless the user says otherwise.
+    return spec.timed(typed = words.size >= TYPED_FROM_WORDS)
+}
+
+/** Turns typing on or off, retiming the clip to suit. */
+fun AnimationSpec.withTypewriter(on: Boolean): AnimationSpec = if (on == typewriter) this else timed(on)
+
+private fun AnimationSpec.timed(typed: Boolean): AnimationSpec {
+    val parts = shotsOf(this).map { it.spec.text }
+    val millis = parts.map { if (typed) it.length * TYPE_MS + MOVE_MS else wordsOf(it).size * ACT_MS }
+    val timedScenes = if (parts.size == 1) emptyList() else {
+        parts.mapIndexed { i, part -> Scene(wordsOf(part).size, millis[i].toInt()) }
+    }
+    return copy(
+        typewriter = typed,
+        scenes = timedScenes,
+        durationMs = millis.sum().coerceAtMost(LIMITS.MAX_CLIP_MS),
+    )
 }
 
 /**
@@ -190,89 +212,87 @@ private fun restingLetter(spec: AnimationSpec, x: Float, y: Float, width: Int, h
     return null
 }
 
-/** [shown] characters of the text are on screen; [motion] is how far the moving letter has got. */
-private class Reveal(val shown: Int, val motion: Float, val typing: Boolean)
-
-/** How far a typewriter has got, [part] of the way through the turn of the act at [active]. */
-private fun typewriterAt(spec: AnimationSpec, active: Int, part: Float): Reveal {
-    // A turn types up to the end of its own word; the last turn types whatever is left.
-    fun shownAfter(act: Int): Int {
-        if (act >= spec.acts.lastIndex) return spec.text.length
-        val space = spec.text.indexOf(' ', spec.acts[act].letterIndex)
-        return if (space < 0) spec.text.length else space
-    }
-    val from = if (active == 0) 0 else shownAfter(active - 1)
-    val to = shownAfter(active)
-    if (to == from) return Reveal(to, part, false)
-    if (part < TYPING) return Reveal(from + ((to - from) * part / TYPING).toInt(), 0f, true)
-    return Reveal(to, (part - TYPING) / (1 - TYPING), false)
-}
-
-/** What to draw at [timeMs] on a canvas of [width] by [height] pixels. The spec must be valid. */
-fun sceneFrame(spec: AnimationSpec, timeMs: Long, width: Int, height: Int): SceneFrame {
-    val shot = shotAt(spec, timeMs)
-    return shotFrame(shot.spec, timeMs - shot.startMs, width, height)
-}
+/** One letter in motion: [position] in the text, and the actor posed for this instant. */
+private class Moving(val position: Int, val word: Int, val index: Int, val left: Float, val top: Float, val actor: Actor)
 
 private fun shotFrame(spec: AnimationSpec, timeMs: Long, width: Int, height: Int): SceneFrame {
     val text = layout(spec, width, height)
     val cap = text.cap
 
-    // One animated character at a time, each in an equal share of the clip.
-    val slot = spec.durationMs.toFloat() / spec.acts.size.coerceAtLeast(1)
-    val active = (timeMs / slot).toInt().coerceIn(0, (spec.acts.size - 1).coerceAtLeast(0))
-    val act = spec.acts.getOrNull(active)
-    var actor: Actor? = null
-    var w = -1
-    var index = -1
-    var left = 0f
-    var top = 0f
-    val part = ((timeMs - active * slot) / slot).coerceIn(0f, 1f)
-    val reveal = if (spec.typewriter) typewriterAt(spec, active, part) else Reveal(spec.text.length, part, false)
-    if (act != null) {
-        w = text.starts.indexOfLast { it <= act.letterIndex }
-        index = act.letterIndex - text.starts[w]
+    // How much of the text is on screen, and which letters are moving how far.
+    var shown = spec.text.length
+    var typing = false
+    val turns: List<Pair<Act, Float>>
+    if (spec.typewriter) {
+        // Each letter starts as the typing reaches it and moves while the typing carries on.
+        val move = minOf(MOVE_MS.toFloat(), spec.durationMs * MAX_MOVE_SHARE)
+        val typed = (timeMs / (spec.durationMs - move)).coerceIn(0f, 1f)
+        shown = ceil(typed * spec.text.length).toInt()
+        typing = typed < 1f
+        turns = spec.acts.filter { it.letterIndex < shown }.map { act ->
+            val start = (spec.durationMs - move) * act.letterIndex / spec.text.length
+            act to ((timeMs - start) / move).coerceIn(0f, 1f)
+        }
+    } else {
+        // One letter at a time, each in an equal share of the clip.
+        val slot = spec.durationMs.toFloat() / spec.acts.size.coerceAtLeast(1)
+        val active = (timeMs / slot).toInt().coerceIn(0, (spec.acts.size - 1).coerceAtLeast(0))
+        val part = ((timeMs - active * slot) / slot).coerceIn(0f, 1f)
+        turns = listOfNotNull(spec.acts.getOrNull(active)?.let { it to part })
+    }
+
+    val moving = turns.map { (act, progress) ->
+        val w = text.starts.indexOfLast { it <= act.letterIndex }
+        val index = act.letterIndex - text.starts[w]
         val star = text.words[w]
-        left = star.lefts[index]
-        top = star.row * LINE_STEP
-        actor = Actor(
+        val left = star.lefts[index]
+        val top = star.row * LINE_STEP
+        val actor = Actor(
             rig = star.rigs[index],
             viewCentre = Pt((width / 2f - text.originX) / cap - left, (height / 2f - text.originY) / cap - top),
             viewWidth = width / cap,
             viewHeight = height / cap,
         )
-        requireNotNull(Animation.of(act.animationId)).play(actor, reveal.motion)
+        requireNotNull(Animation.of(act.animationId)).play(actor, progress)
+        Moving(act.letterIndex, w, index, left, top, actor)
     }
 
-    val moving = actor
+    /** How far the letters in motion push the letter at ([x], [y]) aside. */
+    fun pushed(position: Int, x: Float, y: Float): Float {
+        var dx = 0f
+        for (m in moving) {
+            if (m.position == position) continue
+            val after = x > m.left
+            if (y == m.top) dx += if (after) m.actor.roomRight else -m.actor.roomLeft
+            dx += (if (after) 1 else -1) * m.actor.viewWidth * m.actor.clear
+        }
+        return dx
+    }
+
     val lines = mutableListOf<Line>()
     val dots = mutableListOf<Dot>()
     fun pixel(x: Float, y: Float) = Pt(text.originX + x * cap, text.originY + y * cap)
 
     text.words.forEachIndexed { j, word ->
         word.rigs.forEachIndexed letters@{ i, rig ->
-            if (j == w && i == index) return@letters
-            if (text.starts[j] + i >= reveal.shown) return@letters
+            val position = text.starts[j] + i
+            if (position >= shown || moving.any { it.position == position }) return@letters
             val x = word.lefts[i]
             val y = word.row * LINE_STEP
-            var dx = 0f
-            var nudge = Nudge()
-            if (moving != null) {
-                val after = x > left
-                if (y == top) dx += if (after) moving.roomRight else -moving.roomLeft
-                dx += (if (after) 1 else -1) * moving.viewWidth * moving.clear
-                if (j == w && i == index + 1) nudge = moving.next
-            }
+            val nudge = moving.firstOrNull { it.word == j && it.index == i - 1 }?.actor?.next ?: Nudge()
             val still = Actor(rig, Pt(0f, 0f), 0f, 0f)
-            still.draw(change = still.transform(dx = dx + nudge.dx, dy = nudge.dy, degrees = nudge.degrees))
+            val dx = pushed(position, x, y) + nudge.dx
+            still.draw(change = still.transform(dx = dx, dy = nudge.dy, degrees = nudge.degrees))
             still.lines.forEach { line -> lines += Line(line.points.map { pixel(x + it.x, y + it.y) }) }
         }
     }
-    // The animated character goes on top, once it has been typed.
-    val movingShown = moving.takeIf { act != null && act.letterIndex < reveal.shown }
-    if (reveal.typing) lines += cursor(text, reveal.shown)
-    movingShown?.lines?.forEach { line -> lines += Line(line.points.map { pixel(left + it.x, top + it.y) }, line.weight) }
-    movingShown?.dots?.forEach { dots += Dot(pixel(left + it.centre.x, top + it.centre.y), it.radius * cap) }
+    if (typing) lines += cursor(text, shown)
+    // Letters in motion go on top.
+    for (m in moving) {
+        val left = m.left + pushed(m.position, m.left, m.top)
+        m.actor.lines.forEach { line -> lines += Line(line.points.map { pixel(left + it.x, m.top + it.y) }, line.weight) }
+        m.actor.dots.forEach { dots += Dot(pixel(left + it.centre.x, m.top + it.centre.y), it.radius * cap) }
+    }
     return SceneFrame(lines, dots, cap)
 }
 

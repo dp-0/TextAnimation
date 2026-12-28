@@ -48,7 +48,8 @@ fun AnimationSpec.withAct(letterIndex: Int, animationId: String?): AnimationSpec
     val before = shots[index].spec.acts.size
     val slotsBefore = before.coerceAtLeast(1)
     val slotsAfter = (before + changed.size - acts.size).coerceAtLeast(1)
-    if (slotsBefore == slotsAfter) return copy(acts = changed)
+    // A typewriter's pace follows the text, not the number of letters that move.
+    if (typewriter || slotsBefore == slotsAfter) return copy(acts = changed)
 
     val whole = scenes.ifEmpty { listOf(Scene(wordsOf(text).size, durationMs.toInt())) }
     val resized = whole.mapIndexed { i, scene ->

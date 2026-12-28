@@ -2,6 +2,7 @@ package com.example.textanimation.editor
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.example.textanimation.scene.buildSpec
+import com.example.textanimation.scene.withTypewriter
 import com.example.textanimation.spec.TextStyle
 import com.example.textanimation.spec.validateSpec
 import java.io.File
@@ -13,7 +14,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -25,13 +25,17 @@ class SavedPresetsTest {
 
     @Test fun keepsLookAnimationAndPace() {
         val style = TextStyle(color = "#F44336")
-        val saved = SavedPreset("x", buildSpec("Nepal", style)!!.withDuration(2000).copy(typewriter = true))
+        val saved = SavedPreset("x", buildSpec("Nepal", style)!!.withDuration(2000))
         val applied = saved.applyTo("my cat")
         assertEquals(emptyList<String>(), validateSpec(applied))
         assertEquals(style, applied.style)
-        assertTrue(applied.typewriter)
         assertEquals(listOf("zoom", "zoom"), applied.acts.map { it.animationId })
         assertEquals(4000, applied.durationMs)
+    }
+    @Test fun keepsTheTypewriter() {
+        val applied = SavedPreset("x", buildSpec("Nepal")!!.withTypewriter(true)).applyTo("my cat")
+        assertEquals(true, applied.typewriter)
+        assertEquals(2900, applied.durationMs)
     }
     @Test fun deletesWhatIsAskedOnly() = runBlocking {
         val store = PreferenceDataStoreFactory.create(scope = scope) { File(folder.root, "d.preferences_pb") }
