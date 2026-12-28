@@ -4,6 +4,7 @@ package com.example.textanimation.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -19,8 +20,6 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.Card
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -58,9 +57,6 @@ private const val SAMPLE = "Hello"
 fun HomeScreen(
     model: EditorViewModel,
     hasNetwork: () -> Boolean,
-    onTemplates: () -> Unit,
-    onRecents: () -> Unit,
-    onSettings: () -> Unit,
 ) {
     val text by model.text.collectAsState()
     val message by model.message.collectAsState()
@@ -69,7 +65,6 @@ fun HomeScreen(
     val settings by model.appSettings.collectAsState(AppSettings(offlineOnly = true))
     val adsReady by ConsentManager.ready.collectAsState()
     var focused by remember { mutableStateOf(false) }
-    var menu by remember { mutableStateOf(false) }
     val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val focus = LocalFocusManager.current
 
@@ -86,23 +81,7 @@ fun HomeScreen(
     }
 
     Scaffold(
-        topBar = {
-            TopBar("Text Animation") {
-                SymbolButton("⋮", "Menu") { menu = true }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    listOf("Saved templates" to onTemplates, "Recent clips" to onRecents, "Settings" to onSettings)
-                        .forEach { (label, action) ->
-                            DropdownMenuItem(
-                                text = { Text(label) },
-                                onClick = {
-                                    menu = false
-                                    action()
-                                },
-                            )
-                        }
-                }
-            }
-        },
+        topBar = { TopBar("Text Animation") },
     ) { inner ->
         Column(Modifier.fillMaxSize().padding(inner).consumeWindowInsets(inner).imePadding()) {
             OutlinedTextField(
@@ -157,7 +136,8 @@ fun HomeScreen(
                 }
             }
             val offline = settings.offlineOnly || !hasNetwork()
-            if (adsReady && showBanner(offline, focused, keyboardOpen)) HomeBanner()
+            // Kept clear of the navigation bar, so a tap meant for a tab does not open an ad.
+            if (adsReady && showBanner(offline, focused, keyboardOpen)) Box(Modifier.padding(bottom = 8.dp)) { HomeBanner() }
         }
     }
 }

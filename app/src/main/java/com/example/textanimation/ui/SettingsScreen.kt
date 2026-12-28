@@ -38,9 +38,9 @@ private const val PRIVACY_NOTE =
 private fun Protocol.title() = if (this == Protocol.ANTHROPIC) "Anthropic Messages" else "OpenAI-compatible"
 
 @Composable
-fun SettingsScreen(model: SettingsViewModel, onBack: () -> Unit) {
+fun SettingsScreen(model: SettingsViewModel) {
     val state by model.state.collectAsState()
-    Scaffold(topBar = { TopBar("Settings", onBack) }) { inner ->
+    Scaffold(topBar = { TopBar("Settings") }) { inner ->
         val draft = state.draft ?: return@Scaffold
         Column(
             Modifier.fillMaxSize().padding(inner).consumeWindowInsets(inner).imePadding()

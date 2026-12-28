@@ -32,7 +32,7 @@ private class Saved(val key: String, val spec: AnimationSpec, val open: () -> Un
 
 /** Saved templates, shown with the typed text where there is some. */
 @Composable
-fun TemplatesScreen(model: EditorViewModel, onBack: () -> Unit) {
+fun TemplatesScreen(model: EditorViewModel) {
     val presets by model.savedPresets.collectAsState(emptyList())
     val text by model.text.collectAsState()
     val usable = remember(text) { buildSpec(text) != null }
@@ -47,23 +47,23 @@ fun TemplatesScreen(model: EditorViewModel, onBack: () -> Unit) {
             delete = { model.deletePreset(preset.name) },
         )
     }
-    SavedGrid("Saved templates", "No templates yet. In the editor, choose Save template.", items, onBack)
+    SavedGrid("Saved templates", "No templates yet. In the editor, choose Save template.", items)
 }
 
 @Composable
-fun RecentsScreen(model: EditorViewModel, onBack: () -> Unit) {
+fun RecentsScreen(model: EditorViewModel) {
     val recents by model.recents.collectAsState(emptyList())
     val items = recents.filter { validateSpec(it.spec).isEmpty() }.map { clip ->
         Saved(clip.text, clip.spec, open = { model.openRecent(clip) }, delete = { model.deleteRecent(clip.text) })
     }
-    SavedGrid("Recent clips", "Clips you open appear here.", items, onBack)
+    SavedGrid("Recent clips", "Clips you open appear here.", items)
 }
 
 @Composable
-private fun SavedGrid(title: String, empty: String, items: List<Saved>, onBack: () -> Unit) {
+private fun SavedGrid(title: String, empty: String, items: List<Saved>) {
     var deleting by remember { mutableStateOf<Saved?>(null) }
 
-    Scaffold(topBar = { TopBar(title, onBack) }) { inner ->
+    Scaffold(topBar = { TopBar(title) }) { inner ->
         if (items.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(inner).padding(32.dp), contentAlignment = Alignment.Center) {
                 Text(empty)
