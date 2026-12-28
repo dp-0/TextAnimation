@@ -54,9 +54,12 @@ import androidx.compose.ui.unit.dp
 import com.example.textanimation.config.LIMITS
 import com.example.textanimation.editor.EditorViewModel
 import com.example.textanimation.editor.ExportUi
+import com.example.textanimation.editor.addSticker
 import com.example.textanimation.editor.hasHiddenText
+import com.example.textanimation.editor.removeSticker
 import com.example.textanimation.editor.withAct
 import com.example.textanimation.editor.withDuration
+import com.example.textanimation.editor.withSticker
 import com.example.textanimation.editor.withStyle
 import com.example.textanimation.scene.buildSpec
 import com.example.textanimation.scene.shotsOf
@@ -64,6 +67,7 @@ import com.example.textanimation.scene.withTypewriter
 import com.example.textanimation.settings.AppSettings
 import com.example.textanimation.settings.ClipSize
 import com.example.textanimation.settings.ExportFormat
+import com.example.textanimation.spec.MAX_STICKERS
 import com.example.textanimation.spec.TextStyle
 import kotlin.math.roundToInt
 
@@ -98,6 +102,8 @@ fun EditorScreen(model: EditorViewModel) {
     var arranging by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = arranging) { arranging = false }
     var editingText by rememberSaveable { mutableStateOf(false) }
+    var addingSticker by rememberSaveable { mutableStateOf(false) }
+    var tappedSticker by rememberSaveable { mutableStateOf<Int?>(null) }
     // Null plays the whole clip; a number loops that scene alone, so its letters are easy to tap.
     var chosenScene by rememberSaveable { mutableStateOf<Int?>(null) }
     val shots = shotsOf(spec)
@@ -172,6 +178,8 @@ fun EditorScreen(model: EditorViewModel) {
                         Modifier.heightIn(max = tallest),
                         onLetterTap = { tapped = (shot?.offset ?: 0) + it },
                         onRestyle = { model.edit(spec.withStyle(it)) },
+                        onStickerTap = { tappedSticker = it },
+                        onStickerChange = { i, sticker -> model.edit(spec.withSticker(i, sticker)) },
                         arranging = arranging,
                         onHold = { arranging = true },
                     )
@@ -213,7 +221,10 @@ fun EditorScreen(model: EditorViewModel) {
                             TextButton(onClick = { arranging = false }) { Text("Done") }
                         }
                     } else {
-                        Text("Tap a letter to animate it. Hold to move or edit text.", Modifier.padding(8.dp))
+                        Text("Tap a letter or sticker to change it. Hold to move.", Modifier.padding(top = 8.dp))
+                        TextButton(enabled = spec.stickers.size < MAX_STICKERS, onClick = { addingSticker = true }) {
+                            Text("+ Add sticker")
+                        }
                     }
                 }
             }
@@ -261,6 +272,32 @@ fun EditorScreen(model: EditorViewModel) {
             onPick = { model.edit(spec.withAct(index, it)) },
             onDismiss = { tapped = null },
         )
+    }
+
+    if (addingSticker) {
+        AddStickerDialog(
+            onAdd = {
+                // Side by side, so a new sticker does not hide the one before.
+                val across = listOf(0.5, 0.25, 0.75, 0.35, 0.65)[spec.stickers.size % MAX_STICKERS]
+                model.edit(spec.addSticker(it.copy(x = across)))
+                addingSticker = false
+            },
+            onDismiss = { addingSticker = false },
+        )
+    }
+
+    tappedSticker?.let { index ->
+        spec.stickers.getOrNull(index)?.let { sticker ->
+            StickerDialog(
+                sticker = sticker,
+                onChange = { model.edit(spec.withSticker(index, it)) },
+                onDelete = {
+                    model.edit(spec.removeSticker(index))
+                    tappedSticker = null
+                },
+                onDismiss = { tappedSticker = null },
+            )
+        }
     }
 
     if (exporting) {

@@ -1,5 +1,6 @@
 package com.example.textanimation.spec
 
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -13,6 +14,23 @@ class SpecValidatorTest {
     }
     private fun act(a: Act) = valid.copy(acts = listOf(a))
     private fun style(s: TextStyle) = valid.copy(style = s)
+
+    private val man = Sticker(StickerKind.STICKMAN, StickMove.WAVE.id)
+    private fun stickers(vararg s: Sticker) = valid.copy(stickers = s.toList())
+
+    @Test fun tooManyOrBadStickersAreRejected() {
+        assertEquals(emptyList<String>(), validateSpec(stickers(man)))
+        rejects("stickers", valid.copy(stickers = List(MAX_STICKERS + 1) { man }))
+        rejects("stickers[0].size", stickers(man.copy(size = 0.9)))
+        rejects("stickers[0].x", stickers(man.copy(x = 1.2)))
+        rejects("stickers[0].move", stickers(man.copy(move = "fly")))
+        rejects("stickers[0].emoji", stickers(Sticker(StickerKind.EMOJI, EmojiMove.BOUNCE.id)))
+    }
+
+    @Test fun oldSavedSpecHasNoStickers() {
+        val old = Json.decodeFromString(AnimationSpec.serializer(), """{"text":"Hi","acts":[],"durationMs":3000}""")
+        assertEquals(emptyList<Sticker>(), old.stickers)
+    }
 
     @Test fun validSpec() = assertEquals(emptyList<String>(), validateSpec(valid))
     @Test fun blankText() = rejects("text", valid.copy(text = " ", acts = emptyList()))

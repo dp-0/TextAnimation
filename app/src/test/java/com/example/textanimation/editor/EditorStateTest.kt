@@ -1,8 +1,14 @@
 package com.example.textanimation.editor
 
 import com.example.textanimation.scene.buildSpec
+import com.example.textanimation.scene.shotsOf
 import com.example.textanimation.scene.withTypewriter
+import com.example.textanimation.spec.MAX_STICKERS
+import com.example.textanimation.spec.StickMove
+import com.example.textanimation.spec.Sticker
+import com.example.textanimation.spec.StickerKind
 import com.example.textanimation.spec.TextStyle
+import com.example.textanimation.spec.id
 import com.example.textanimation.spec.validateSpec
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -62,5 +68,23 @@ class EditorStateTest {
     @Test fun hiddenText() {
         assertFalse(spec.hasHiddenText)
         assertTrue(spec.withStyle(TextStyle(color = "#FAFAFA")).hasHiddenText)
+    }
+
+    @Test fun stickerEditsAreClampedAndLimited() {
+        val man = Sticker(StickerKind.STICKMAN, StickMove.WAVE.id)
+        val one = spec.addSticker(man)
+        assertEquals(listOf(man), one.stickers)
+        val moved = one.withSticker(0, man.copy(x = 2.0, y = -1.0, size = 5.0)).stickers.single()
+        assertEquals(listOf(1.0, 0.0, 0.8), listOf(moved.x, moved.y, moved.size))
+        val full = (1..MAX_STICKERS).fold(spec) { s, _ -> s.addSticker(man) }
+        assertEquals(full, full.addSticker(man))
+        assertEquals(listOf(man.copy(flipped = true)), one.addSticker(man.copy(flipped = true)).removeSticker(0).stickers)
+        val parts = buildSpec("Hi. Bye")!!.addSticker(man)
+        assertEquals(listOf(1, 1), shotsOf(parts).map { it.spec.stickers.size })
+    }
+
+    @Test fun newTextKeepsStickers() {
+        val one = spec.addSticker(Sticker(StickerKind.STICKMAN, StickMove.WAVE.id))
+        assertEquals(one.stickers, one.withText("Bye")!!.stickers)
     }
 }

@@ -8,7 +8,10 @@ import com.example.textanimation.scene.withTypewriter
 import com.example.textanimation.scene.wordsOf
 import com.example.textanimation.spec.Act
 import com.example.textanimation.spec.AnimationSpec
+import com.example.textanimation.spec.MAX_STICKERS
+import com.example.textanimation.spec.STICKER_SIZE
 import com.example.textanimation.spec.Scene
+import com.example.textanimation.spec.Sticker
 import com.example.textanimation.spec.TextStyle
 import com.example.textanimation.spec.validateSpec
 
@@ -83,8 +86,24 @@ fun AnimationSpec.withText(input: String): AnimationSpec? {
                 .map { it.copy(letterIndex = it.letterIndex - beforeStarts[i] + afterStarts[i]) }
         }
     }
-    return fresh.copy(acts = kept).withTypewriter(typewriter)
+    return fresh.copy(acts = kept, stickers = stickers).withTypewriter(typewriter)
 }
+
+fun AnimationSpec.addSticker(sticker: Sticker): AnimationSpec =
+    if (stickers.size >= MAX_STICKERS) this else copy(stickers = stickers + sticker)
+
+/** Keeps the sticker on the canvas and within its size limits. */
+fun AnimationSpec.withSticker(index: Int, sticker: Sticker): AnimationSpec {
+    val fitted = sticker.copy(
+        x = sticker.x.coerceIn(0.0, 1.0),
+        y = sticker.y.coerceIn(0.0, 1.0),
+        size = sticker.size.coerceIn(STICKER_SIZE.start, STICKER_SIZE.endInclusive),
+    )
+    return copy(stickers = stickers.mapIndexed { i, old -> if (i == index) fitted else old })
+}
+
+fun AnimationSpec.removeSticker(index: Int): AnimationSpec =
+    copy(stickers = stickers.filterIndexed { i, _ -> i != index })
 
 val AnimationSpec.hasHiddenText: Boolean
     get() = style.color.equals(style.background, ignoreCase = true)

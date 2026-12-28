@@ -1,22 +1,31 @@
 package com.example.textanimation
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import android.media.MediaMetadataRetriever
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.example.textanimation.scene.buildSpec
 import com.example.textanimation.export.ClipExporter
 import com.example.textanimation.export.ExportResult
 import com.example.textanimation.export.GifWriter
 import com.example.textanimation.export.Mp4Writer
+import com.example.textanimation.render.drawFrame
+import com.example.textanimation.scene.buildSpec
 import com.example.textanimation.settings.ClipSize
 import com.example.textanimation.settings.ExportFormat
+import com.example.textanimation.spec.AnimationSpec
+import com.example.textanimation.spec.StickMove
+import com.example.textanimation.spec.Sticker
+import com.example.textanimation.spec.StickerKind
+import com.example.textanimation.spec.TextStyle
+import com.example.textanimation.spec.id
+import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class ExportDeviceTest {
@@ -30,6 +39,19 @@ class ExportDeviceTest {
         val result = exporter.export(spec, format, size) {}
         assertTrue("$format $size: $result", result is ExportResult.Ok)
         (result as ExportResult.Ok).file
+    }
+
+    @Test fun stickersAreInTheFrame() {
+        val plain = buildSpec("Hi", TextStyle(positionY = 0.3))!!
+        val man = Sticker(StickerKind.STICKMAN, StickMove.WAVE.id, y = 0.85)
+        fun inked(spec: AnimationSpec): Boolean {
+            val bitmap = Bitmap.createBitmap(400, 400, Bitmap.Config.ARGB_8888)
+            drawFrame(Canvas(bitmap), spec, 0, 400, 400)
+            val background = bitmap.getPixel(0, 0)
+            return (360 until 400).any { y -> (0 until 400).any { x -> bitmap.getPixel(x, y) != background } }
+        }
+        assertTrue(!inked(plain))
+        assertTrue(inked(plain.copy(stickers = listOf(man))))
     }
 
     @Test fun mp4InEverySize() {

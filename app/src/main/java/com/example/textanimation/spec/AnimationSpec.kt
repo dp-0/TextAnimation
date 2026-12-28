@@ -36,4 +36,5 @@ data class AnimationSpec(
     val scenes: List<Scene> = emptyList(),
     /** Words type in like a subtitle, each before its letter moves, instead of all showing at once. */
     val typewriter: Boolean = false,
+    val stickers: List<Sticker> = emptyList(),
 )

@@ -31,7 +31,7 @@ fun SavedPreset.applyTo(text: String): AnimationSpec {
     val acts = if (spec.acts.isEmpty()) emptyList() else {
         fresh.acts.mapIndexed { i, act -> act.copy(animationId = spec.acts[i % spec.acts.size].animationId) }
     }
-    val fitted = fresh.copy(acts = acts).withTypewriter(spec.typewriter)
+    val fitted = fresh.copy(acts = acts, stickers = spec.stickers).withTypewriter(spec.typewriter)
     if (spec.typewriter) return fitted
     val pace = spec.durationMs / spec.acts.size.coerceAtLeast(1)
     return fitted.copy( durationMs = (pace * acts.size.coerceAtLeast(1)).coerceAtMost(LIMITS.MAX_CLIP_MS))

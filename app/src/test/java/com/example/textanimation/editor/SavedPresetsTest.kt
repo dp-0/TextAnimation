@@ -3,7 +3,11 @@ package com.example.textanimation.editor
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.example.textanimation.scene.buildSpec
 import com.example.textanimation.scene.withTypewriter
+import com.example.textanimation.spec.StickMove
+import com.example.textanimation.spec.Sticker
+import com.example.textanimation.spec.StickerKind
 import com.example.textanimation.spec.TextStyle
+import com.example.textanimation.spec.id
 import com.example.textanimation.spec.validateSpec
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -22,6 +26,11 @@ class SavedPresetsTest {
     @get:Rule val folder = TemporaryFolder()
     private val scope = CoroutineScope(Dispatchers.IO + Job())
     @After fun stop() = scope.cancel()
+
+    @Test fun templateKeepsStickers() {
+        val man = Sticker(StickerKind.STICKMAN, StickMove.WAVE.id)
+        assertEquals(listOf(man), SavedPreset("x", buildSpec("Nepal")!!.addSticker(man)).applyTo("my cat").stickers)
+    }
 
     @Test fun keepsLookAnimationAndPace() {
         val style = TextStyle(color = "#F44336")
