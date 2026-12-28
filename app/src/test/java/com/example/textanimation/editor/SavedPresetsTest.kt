@@ -28,8 +28,8 @@ class SavedPresetsTest {
         val applied = saved.applyTo("my cat")
         assertEquals(emptyList<String>(), validateSpec(applied))
         assertEquals(style, applied.style)
-        assertEquals(listOf("zoom"), applied.acts.map { it.animationId })
-        assertEquals(2000, applied.durationMs)
+        assertEquals(listOf("zoom", "zoom"), applied.acts.map { it.animationId })
+        assertEquals(4000, applied.durationMs)
     }
     @Test fun deletesWhatIsAskedOnly() = runBlocking {
         val store = PreferenceDataStoreFactory.create(scope = scope) { File(folder.root, "d.preferences_pb") }

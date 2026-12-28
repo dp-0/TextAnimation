@@ -50,7 +50,7 @@ class AnimationLibraryTest {
     @Test fun anyAnimationCanBeAppliedToText() {
         for (animation in Animation.entries) {
             val spec = specWith("Hi Nepal", animation)!!
-            assertEquals(listOf(animation.id), spec.acts.map { it.animationId })
+            assertEquals(listOf(animation.id, animation.id), spec.acts.map { it.animationId })
         }
         assertNull(specWith(" ", Animation.JUMP))
     }
@@ -66,20 +66,18 @@ class AnimationLibraryTest {
         assertEquals("swing", pick("Swing!").second)
     }
 
-    @Test fun aShortPhraseIsOneScene() {
-        val spec = buildSpec("Hi Nepal")!!
-        assertEquals(1, spec.acts.size)
+    @Test fun aSentenceStaysWholeAndEveryWordMoves() {
+        val spec = buildSpec("I love my country Nepal")!!
         assertTrue(spec.scenes.isEmpty())
-        assertEquals(3000, spec.durationMs)
+        assertEquals(listOf("I love my country Nepal"), shotsOf(spec).map { it.spec.text })
+        assertEquals(5, spec.acts.size)
+        assertEquals(15_000, spec.durationMs)
     }
 
-    @Test fun aSentenceBecomesShortScenes() {
-        val spec = buildSpec("I love my country Nepal")!!
-        assertEquals(listOf("I love my", "country", "Nepal"), shotsOf(spec).map { it.spec.text })
-        assertEquals(listOf(0L, 3000L, 6000L), shotsOf(spec).map { it.startMs })
-        assertEquals(9000, spec.durationMs)
-        assertEquals(3, spec.acts.size)
-        assertEquals(listOf("Hi,", "bye"), shotsOf(buildSpec("Hi, bye")!!).map { it.spec.text })
+    @Test fun onlyPunctuationOrANewLineStartsANewPart() {
+        val spec = buildSpec("Hello my friend, I am here.\nBye now")!!
+        assertEquals(listOf("Hello my friend,", "I am here.", "Bye now"), shotsOf(spec).map { it.spec.text })
+        assertEquals(listOf(0L, 9000L, 18_000L), shotsOf(spec).map { it.startMs })
     }
 
     @Test fun eachSceneIsShownAloneAndCanBeTapped() {

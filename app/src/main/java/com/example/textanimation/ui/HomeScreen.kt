@@ -120,6 +120,7 @@ fun HomeScreen(
                 onValueChange = model::setText,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).onFocusChanged { focused = it.isFocused },
                 label = { Text("Type your text") },
+                maxLines = 4,
                 placeholder = { Text("Nepal") },
                 isError = message != null || (text.isNotBlank() && !usable),
                 supportingText = {
@@ -128,7 +129,7 @@ fun HomeScreen(
                     } else {
                         null
                     }
-                    Text(problem ?: "${text.length}/${LIMITS.MAX_TEXT_CHARS}")
+                    Text(problem ?: "${text.length}/${LIMITS.MAX_TEXT_CHARS} · a full stop, comma or new line starts a new part")
                 },
             )
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {

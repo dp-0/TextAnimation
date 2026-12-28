@@ -1,7 +1,7 @@
 # Animation library: Implementation Plan
 
 **Goal:** One library of animations that work on every character. The app picks a letter and an animation
-for each scene; the user can change both.
+for each word; the user can change both.
 
 **Replaces:** the whole-text presets, keyframe specs, font text and the figure-based word actions.
 
@@ -20,9 +20,9 @@ and picks it from previews of the whole library (`ui/LetterDialog.kt`). Animated
 **Screens:** home shows the typed text in every animation as a scrolling grid. A bottom bar switches to saved templates,
 recent clips and settings. Export asks for file type and shape in a labelled dialog (`ui/ExportPanel.kt`).
 
-**Sentences:** shown as short scenes (`scene/Shots.kt`), one moving letter each, up to 30 seconds. With AI on,
-the provider plans the scenes and is told the style made for each character in the text (`ai/Prompt.kt`).
-An unusable reply falls back to the app's own split.
+**Sentences:** shown whole, with one moving letter in every word (`scene/Shots.kt`). A new part starts only
+at punctuation or a new line. Clips run up to 30 seconds. With AI on, the provider picks each word's letter and
+animation and is told the style made for each character; the app keeps its own parts.
 
 **Library:** Settings opens a character library (`ui/LibraryScreen.kt`). Its tiles and the letter picker
 draw without a background (`ui/AnimationTiles.kt`).

@@ -1,12 +1,11 @@
 package com.example.textanimation.ai
 
-import com.example.textanimation.config.LIMITS
 import com.example.textanimation.net.isAllowedBaseUrl
 import com.example.textanimation.scene.buildSpec
+import com.example.textanimation.scene.startsOf
 import com.example.textanimation.scene.wordsOf
 import com.example.textanimation.spec.Act
 import com.example.textanimation.spec.AnimationSpec
-import com.example.textanimation.spec.Scene
 import com.example.textanimation.spec.validateSpec
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -33,10 +32,10 @@ private val JSON_TYPE = "application/json".toMediaType()
 private const val MAX_REPLY_BYTES = 2_000_000L
 
 @Serializable
-private data class Reply(val scenes: List<ReplyScene>)
+private data class Reply(val acts: List<ReplyAct>)
 
 @Serializable
-private data class ReplyScene(val words: String, val letter: Int, val animation: String, val seconds: Double = 3.0)
+private data class ReplyAct(val letter: Int, val animation: String)
 
 /** Nothing here is logged: requests, keys and replies stay private. */
 class HttpAiClient(
@@ -118,33 +117,21 @@ class HttpAiClient(
             Protocol.OPENAI -> root.getValue("choices").jsonArray.first().jsonObject
                 .getValue("message").jsonObject.getValue("content").jsonPrimitive.content
         }
-        buildSpec(text)?.let { planned(it, json.decodeFromString<Reply>(stripFences(reply)).scenes) }
+        buildSpec(text)?.let { withChoices(it, json.decodeFromString<Reply>(stripFences(reply)).acts) }
     } catch (e: IllegalArgumentException) {
         null // Covers malformed JSON and wrong element types.
     } catch (e: NoSuchElementException) {
         null
     }
 
-    /** Null unless the scenes use every word of the text once, in order, with a real letter and animation. */
-    private fun planned(base: AnimationSpec, scenes: List<ReplyScene>): AnimationSpec? {
-        val parts = scenes.map { wordsOf(it.words) }
-        if (parts.isEmpty() || parts.any { it.isEmpty() } || parts.flatten() != wordsOf(base.text)) return null
-        var offset = 0
-        val acts = scenes.zip(parts) { scene, words ->
-            val text = words.joinToString(" ")
-            if (scene.letter !in text.indices) return null
-            val act = Act(offset + scene.letter, scene.animation)
-            offset += text.length + 1
-            act
-        }
-        val timed = scenes.zip(parts) { scene, words ->
-            Scene(words.size, (scene.seconds.coerceIn(1.0, 6.0) * 1000).toInt())
-        }
-        return base.copy(
-            acts = acts,
-            durationMs = timed.sumOf { it.weight.toLong() }.coerceAtMost(LIMITS.MAX_CLIP_MS),
-            scenes = if (timed.size == 1) emptyList() else timed,
-        ).takeIf { validateSpec(it).isEmpty() }
+    /** Null unless there is one usable choice for every word. The app's own parts and timing stay. */
+    private fun withChoices(base: AnimationSpec, choices: List<ReplyAct>): AnimationSpec? {
+        val words = wordsOf(base.text)
+        val fits = choices.size == words.size && choices.zip(words).all { (choice, word) -> choice.letter in word.indices }
+        if (!fits) return null
+        val starts = startsOf(words.map { it.length })
+        val acts = choices.mapIndexed { i, choice -> Act(starts[i] + choice.letter, choice.animation) }
+        return base.copy(acts = acts).takeIf { validateSpec(it).isEmpty() }
     }
 
     private fun stripFences(reply: String): String {

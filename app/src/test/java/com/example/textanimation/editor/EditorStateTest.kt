@@ -24,20 +24,20 @@ class EditorStateTest {
     }
     @Test fun invalidEditIgnored() = assertEquals(state, state.edit(spec.copy(durationMs = 0)))
     @Test fun switchingALetterOnAndOff() {
-        // "Hi you" is one scene with one letter of "you" moving for 3 seconds.
+        // "Hi you" moves one letter of each word, 3 seconds each.
         val on = spec.withAct(0, "fly")
-        assertEquals(2, on.acts.size)
-        assertEquals(6000, on.durationMs)
+        assertEquals(3, on.acts.size)
+        assertEquals(9000, on.durationMs)
         assertEquals(emptyList<String>(), validateSpec(on))
         val off = spec.withAct(spec.acts[0].letterIndex, null)
-        assertTrue(off.acts.isEmpty())
+        assertEquals(listOf(spec.acts[1]), off.acts)
         assertEquals(3000, off.durationMs)
     }
-    @Test fun aSecondLetterLengthensOnlyItsScene() {
-        val sentence = buildSpec("I love my country Nepal")!!
-        val on = sentence.withAct(0, "fly")
-        assertEquals(listOf(6000, 3000, 3000), on.scenes.map { it.weight })
-        assertEquals(12_000, on.durationMs)
+    @Test fun aSecondLetterLengthensOnlyItsPart() {
+        val sentence = buildSpec("I love my country, Nepal")!!
+        val on = sentence.withAct(2, "fly") // The l of "love", beside the o that already moves.
+        assertEquals(listOf(15_000, 3000), on.scenes.map { it.weight })
+        assertEquals(18_000, on.durationMs)
         assertEquals(emptyList<String>(), validateSpec(on))
     }
     @Test fun changingAnAnimationKeepsTheDuration() {

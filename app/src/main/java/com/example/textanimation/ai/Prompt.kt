@@ -1,6 +1,5 @@
 package com.example.textanimation.ai
 
-import com.example.textanimation.config.LIMITS
 import com.example.textanimation.scene.Animation
 import com.example.textanimation.scene.defaultAnimation
 
@@ -37,17 +36,16 @@ private val Animation.looks: String
     }
 
 val SYSTEM_PROMPT = """
-You direct a short animated-text clip. Split the user's text into short scenes, shown one after another in
-large letters. In each scene exactly one character moves.
+You choose how a short animated text moves. In each word exactly one character moves, one word after another.
 Reply with JSON only, no prose and no code fences:
-{"scenes":[{"words":string,"letter":int,"animation":string,"seconds":number}]}
+{"acts":[{"letter":int,"animation":string}]}
 
-"words": 1 to 3 consecutive words copied exactly from the user's text. In order, the scenes use every word once.
-"letter": position of the moving character within "words", counting from 0, spaces included. Not a space.
+Give one entry per word of the text, in order. Words are separated by spaces or new lines.
+"letter": position of the moving character within its word, counting from 0.
 "animation": one of the ids below.
-"seconds": 1 to 6. All scenes together at most ${LIMITS.MAX_CLIP_MS / 1000}.
-The message lists the style made for each character in the text. Prefer the moving character's own style,
-and use another only when it suits the meaning of the words clearly better.
+Read the whole sentence, then pick the movement that suits each word's meaning in it and the shape of the
+character. The message lists the style made for each character in the text. Prefer the moving character's own
+style, and use another only when it suits the meaning clearly better.
 
 Animations:
 """.trimIndent() + "\n" + Animation.entries.joinToString("\n") { "${it.id}: ${it.looks}" }

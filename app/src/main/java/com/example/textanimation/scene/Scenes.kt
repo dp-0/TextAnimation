@@ -13,7 +13,7 @@ private const val WORD_GAP = 0.45f
 private const val LINE_STEP = 2.3f
 // Text fills less than the canvas, so limbs, jumps and swells have room.
 private const val MAX_FILL = 0.7f
-private const val SCENE_MS = 3000L
+private const val ACT_MS = 3000L
 
 /** Characters phone keyboards type that mean one we have drawn. */
 private val SAME_AS = mapOf("’" to "'", "‘" to "'", "“" to "\"", "”" to "\"", "…" to "...", "–" to "-", "—" to "-")
@@ -68,34 +68,31 @@ fun autoAct(word: String, choice: Int = 0): Act {
     return Act(actor, animation.id)
 }
 
-/** Null when the text is blank, too long, or has characters we have not drawn. One letter of each shot moves. */
+/** Null when the text is blank, too long, or has characters we have not drawn. One letter of every word moves. */
 fun buildSpec(text: String, style: TextStyle = TextStyle(), choice: Int = 0): AnimationSpec? {
     val words = wordsOf(text)
     val joined = words.joinToString(" ")
     if (words.isEmpty() || joined.length > LIMITS.MAX_TEXT_CHARS || !canDraw(joined)) return null
     val starts = startsOf(words.map { it.length })
-    val shots = shotWords(words)
-    var first = 0
-    val acts = shots.map { shot ->
-        val star = first + starWord(shot)
-        first += shot.size
-        autoAct(words[star], choice).let { it.copy(letterIndex = starts[star] + it.letterIndex) }
+    val acts = words.mapIndexed { i, word ->
+        autoAct(word, choice).let { it.copy(letterIndex = starts[i] + it.letterIndex) }
     }
-    val scenes = if (shots.size == 1) emptyList() else shots.map { Scene(it.size, SCENE_MS.toInt()) }
-    return AnimationSpec(joined, acts, durationFor(shots.size), style, scenes)
+    val parts = partsOf(text)
+    val scenes = if (parts.size == 1) emptyList() else parts.map { Scene(it.size, it.size * ACT_MS.toInt()) }
+    return AnimationSpec(joined, acts, durationFor(words.size), style, scenes)
 }
 
 /**
- * [text] with one letter of each scene playing [animation]. [turn] steps through the scene's letters, so
+ * [text] with one letter of every word playing [animation]. [turn] steps through each word's letters, so
  * neighbouring suggestions move different ones. Null if the text cannot be drawn.
  */
 fun specWith(text: String, animation: Animation, style: TextStyle = TextStyle(), turn: Int = 0): AnimationSpec? {
     val spec = buildSpec(text, style) ?: return null
-    val acts = shotsOf(spec).map { shot ->
-        val words = shot.spec.text
-        val letters = words.indices.filter { words[it].isLetterOrDigit() }
-            .ifEmpty { words.indices.filter { words[it] != ' ' } }
-        Act(shot.offset + letters[turn.mod(letters.size)], animation.id)
+    val words = wordsOf(spec.text)
+    val starts = startsOf(words.map { it.length })
+    val acts = words.mapIndexed { i, word ->
+        val letters = word.indices.filter { word[it].isLetterOrDigit() }.ifEmpty { word.indices.toList() }
+        Act(starts[i] + letters[turn.mod(letters.size)], animation.id)
     }
     return spec.copy(acts = acts)
 }
@@ -103,7 +100,7 @@ fun specWith(text: String, animation: Animation, style: TextStyle = TextStyle(),
 /** Where each word begins in the joined text. */
 fun startsOf(lengths: List<Int>): List<Int> = lengths.runningFold(0) { start, length -> start + length + 1 }.dropLast(1)
 
-fun durationFor(animated: Int): Long = (animated.coerceAtLeast(1) * SCENE_MS).coerceAtMost(LIMITS.MAX_CLIP_MS)
+fun durationFor(animated: Int): Long = (animated.coerceAtLeast(1) * ACT_MS).coerceAtMost(LIMITS.MAX_CLIP_MS)
 
 /** One frame in canvas pixels. [cap] is the height of a capital. */
 class SceneFrame(val lines: List<Line>, val dots: List<Dot>, val cap: Float)

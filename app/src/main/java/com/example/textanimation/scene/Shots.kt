@@ -2,26 +2,19 @@ package com.example.textanimation.scene
 
 import com.example.textanimation.spec.AnimationSpec
 
-private const val SHOT_WORDS = 3
-private const val SHOT_CHARS = 12
 private const val SENTENCE_BREAKS = ".,!?;:"
 
-/** Splits a sentence into the app's own shots: a few short words each, breaking at punctuation. */
-fun shotWords(words: List<String>): List<List<String>> {
-    val shots = mutableListOf<MutableList<String>>()
-    for (word in words) {
-        val shot = shots.lastOrNull()
-        val fits = shot != null && shot.size < SHOT_WORDS && shot.last().last() !in SENTENCE_BREAKS &&
-            shot.sumOf { it.length + 1 } + word.length <= SHOT_CHARS
-        if (fits) shot!!.add(word) else shots.add(mutableListOf(word))
+/**
+ * Splits [text] into the parts shown one at a time. A part ends at punctuation or a new line and nowhere
+ * else, so a long sentence stays whole unless its writer breaks it.
+ */
+fun partsOf(text: String): List<List<String>> = text.split('\n').flatMap { line ->
+    val parts = mutableListOf<MutableList<String>>()
+    for (word in wordsOf(line)) {
+        val part = parts.lastOrNull()
+        if (part != null && part.last().last() !in SENTENCE_BREAKS) part.add(word) else parts.add(mutableListOf(word))
     }
-    return shots
-}
-
-/** The word of a shot that gets the movement: one that names an animation, else the longest. */
-fun starWord(words: List<String>): Int {
-    val named = words.indexOfFirst { word -> Animation.entries.any { it.namedBy(word) } }
-    return if (named >= 0) named else words.indices.maxBy { words[it].length }
+    parts
 }
 
 /** One scene as a spec of its own. [offset] is where its text begins in the whole text. */

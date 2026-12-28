@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -44,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.textanimation.config.LIMITS
 import com.example.textanimation.editor.EditorViewModel
@@ -153,7 +155,14 @@ fun EditorScreen(model: EditorViewModel) {
                                 FilterChip(
                                     selected = chosenScene == i,
                                     onClick = { chosenScene = i },
-                                    label = { Text("${i + 1}. ${scene.spec.text}") },
+                                    label = {
+                                        Text(
+                                            "${i + 1}. ${scene.spec.text}",
+                                            Modifier.widthIn(max = 160.dp),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    },
                                 )
                             }
                         }

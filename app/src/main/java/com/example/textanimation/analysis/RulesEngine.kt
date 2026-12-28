@@ -12,6 +12,6 @@ fun suggest(text: String): List<Suggestion> = (0..3).mapNotNull { choice ->
     val act = spec.acts.first()
     val animation = requireNotNull(Animation.of(act.animationId))
     val letter = spec.text[act.letterIndex]
-    val more = if (spec.scenes.isEmpty()) "" else ", one letter in each of ${spec.scenes.size} scenes"
+    val more = if (spec.scenes.isEmpty()) "" else ", one letter in every word over ${spec.scenes.size} parts"
     Suggestion(animation.id, "${animation.title}: $letter", "\"$letter\" moves$more", spec)
 }.distinctBy { it.spec.acts }
