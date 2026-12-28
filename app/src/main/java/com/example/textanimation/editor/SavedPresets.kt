@@ -31,7 +31,7 @@ fun SavedPreset.applyTo(text: String): AnimationSpec {
         fresh.acts.mapIndexed { i, act -> act.copy(animationId = spec.acts[i % spec.acts.size].animationId) }
     }
     val pace = spec.durationMs / spec.acts.size.coerceAtLeast(1)
-    return fresh.copy(acts = acts, durationMs = (pace * acts.size.coerceAtLeast(1)).coerceAtMost(LIMITS.MAX_CLIP_MS))
+    return fresh.copy(acts = acts, typewriter = spec.typewriter, durationMs = (pace * acts.size.coerceAtLeast(1)).coerceAtMost(LIMITS.MAX_CLIP_MS))
 }
 
 private val json = Json { ignoreUnknownKeys = true }

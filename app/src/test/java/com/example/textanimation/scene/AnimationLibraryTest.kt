@@ -101,6 +101,15 @@ class AnimationLibraryTest {
         assertTrue(points(frame(spec.copy(acts = emptyList()), 3000)).isNotEmpty())
     }
 
+    @Test fun aTypewriterTypesEachWordBeforeItMoves() {
+        val plain = buildSpec("Hi Nepal")!!
+        val typed = plain.copy(typewriter = true)
+        fun lines(spec: AnimationSpec, time: Long) = frame(spec, time).lines.size
+        assertEquals(1, lines(typed, 0)) // Only the cursor.
+        assertTrue(lines(typed, 2000) < lines(plain, 2000)) // "Nepal" is still to come.
+        assertEquals(lines(plain, 6000), lines(typed, 6000))
+    }
+
     @Test fun longTextStaysOnTheCanvas() {
         val spec = buildSpec("the quick brown fox jumps over the lazy dog ".repeat(4).trim())!!
         assertTrue(points(frame(spec, 0)).all { it.x in 0f..1080f && it.y in 0f..1080f })

@@ -34,4 +34,6 @@ data class AnimationSpec(
     val durationMs: Long,
     val style: TextStyle = TextStyle(),
     val scenes: List<Scene> = emptyList(),
+    /** Words type in like a subtitle, each before its letter moves, instead of all showing at once. */
+    val typewriter: Boolean = false,
 )

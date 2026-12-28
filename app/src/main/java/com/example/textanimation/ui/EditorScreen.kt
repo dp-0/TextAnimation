@@ -29,6 +29,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -179,6 +180,10 @@ fun EditorScreen(model: EditorViewModel) {
                         Text("Text and background are the same color", color = MaterialTheme.colorScheme.error)
                     }
                     Section("Timing") {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Typewriter: words type in one by one", Modifier.weight(1f))
+                            Switch(spec.typewriter, onCheckedChange = { model.edit(spec.copy(typewriter = it)) })
+                        }
                         CommitSlider("Length: %.1f s".format(spec.durationMs / 1000f), spec.durationMs.toFloat(), 1000f..LIMITS.MAX_CLIP_MS.toFloat()) {
                             model.edit(spec.withDuration(it.toLong()))
                         }

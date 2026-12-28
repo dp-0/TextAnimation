@@ -14,6 +14,9 @@ private const val LINE_STEP = 2.3f
 // Text fills less than the canvas, so limbs, jumps and swells have room.
 private const val MAX_FILL = 0.7f
 private const val ACT_MS = 3000L
+// The share of a letter's turn that a typewriter spends typing before the letter moves.
+private const val TYPING = 0.4f
+private const val CURSOR_WEIGHT = 0.5f
 
 /** Characters phone keyboards type that mean one we have drawn. */
 private val SAME_AS = mapOf("’" to "'", "‘" to "'", "“" to "\"", "”" to "\"", "…" to "...", "–" to "-", "—" to "-")
@@ -187,6 +190,24 @@ private fun restingLetter(spec: AnimationSpec, x: Float, y: Float, width: Int, h
     return null
 }
 
+/** [shown] characters of the text are on screen; [motion] is how far the moving letter has got. */
+private class Reveal(val shown: Int, val motion: Float, val typing: Boolean)
+
+/** How far a typewriter has got, [part] of the way through the turn of the act at [active]. */
+private fun typewriterAt(spec: AnimationSpec, active: Int, part: Float): Reveal {
+    // A turn types up to the end of its own word; the last turn types whatever is left.
+    fun shownAfter(act: Int): Int {
+        if (act >= spec.acts.lastIndex) return spec.text.length
+        val space = spec.text.indexOf(' ', spec.acts[act].letterIndex)
+        return if (space < 0) spec.text.length else space
+    }
+    val from = if (active == 0) 0 else shownAfter(active - 1)
+    val to = shownAfter(active)
+    if (to == from) return Reveal(to, part, false)
+    if (part < TYPING) return Reveal(from + ((to - from) * part / TYPING).toInt(), 0f, true)
+    return Reveal(to, (part - TYPING) / (1 - TYPING), false)
+}
+
 /** What to draw at [timeMs] on a canvas of [width] by [height] pixels. The spec must be valid. */
 fun sceneFrame(spec: AnimationSpec, timeMs: Long, width: Int, height: Int): SceneFrame {
     val shot = shotAt(spec, timeMs)
@@ -206,6 +227,8 @@ private fun shotFrame(spec: AnimationSpec, timeMs: Long, width: Int, height: Int
     var index = -1
     var left = 0f
     var top = 0f
+    val part = ((timeMs - active * slot) / slot).coerceIn(0f, 1f)
+    val reveal = if (spec.typewriter) typewriterAt(spec, active, part) else Reveal(spec.text.length, part, false)
     if (act != null) {
         w = text.starts.indexOfLast { it <= act.letterIndex }
         index = act.letterIndex - text.starts[w]
@@ -218,8 +241,7 @@ private fun shotFrame(spec: AnimationSpec, timeMs: Long, width: Int, height: Int
             viewWidth = width / cap,
             viewHeight = height / cap,
         )
-        val progress = ((timeMs - active * slot) / slot).coerceIn(0f, 1f)
-        requireNotNull(Animation.of(act.animationId)).play(actor, progress)
+        requireNotNull(Animation.of(act.animationId)).play(actor, reveal.motion)
     }
 
     val moving = actor
@@ -230,6 +252,7 @@ private fun shotFrame(spec: AnimationSpec, timeMs: Long, width: Int, height: Int
     text.words.forEachIndexed { j, word ->
         word.rigs.forEachIndexed letters@{ i, rig ->
             if (j == w && i == index) return@letters
+            if (text.starts[j] + i >= reveal.shown) return@letters
             val x = word.lefts[i]
             val y = word.row * LINE_STEP
             var dx = 0f
@@ -245,8 +268,27 @@ private fun shotFrame(spec: AnimationSpec, timeMs: Long, width: Int, height: Int
             still.lines.forEach { line -> lines += Line(line.points.map { pixel(x + it.x, y + it.y) }) }
         }
     }
-    // The animated character goes on top.
-    moving?.lines?.forEach { line -> lines += Line(line.points.map { pixel(left + it.x, top + it.y) }, line.weight) }
-    moving?.dots?.forEach { dots += Dot(pixel(left + it.centre.x, top + it.centre.y), it.radius * cap) }
+    // The animated character goes on top, once it has been typed.
+    val movingShown = moving.takeIf { act != null && act.letterIndex < reveal.shown }
+    if (reveal.typing) lines += cursor(text, reveal.shown)
+    movingShown?.lines?.forEach { line -> lines += Line(line.points.map { pixel(left + it.x, top + it.y) }, line.weight) }
+    movingShown?.dots?.forEach { dots += Dot(pixel(left + it.centre.x, top + it.centre.y), it.radius * cap) }
     return SceneFrame(lines, dots, cap)
+}
+
+/** The typewriter's bar, just after the last character shown. */
+private fun cursor(text: TextLayout, shown: Int): Line {
+    var x = text.words.first().lefts.first() - LETTER_STEP / 2
+    var y = 0f
+    text.words.forEachIndexed { j, word ->
+        word.rigs.forEachIndexed { i, rig ->
+            if (text.starts[j] + i < shown) {
+                x = word.lefts[i] + rig.width + LETTER_STEP / 2
+                y = word.row * LINE_STEP
+            }
+        }
+    }
+    val atX = text.originX + x * text.cap
+    val top = text.originY + y * text.cap
+    return Line(listOf(Pt(atX, top), Pt(atX, top + text.cap)), CURSOR_WEIGHT)
 }

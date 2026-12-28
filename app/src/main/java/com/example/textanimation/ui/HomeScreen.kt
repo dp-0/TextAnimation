@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -84,6 +85,7 @@ fun HomeScreen(
     // Decides which letter and colors each card gets. Kept across rotation so the cards do not jump.
     var design by rememberSaveable { mutableStateOf(Random.nextInt(1000)) }
     var refreshing by remember { mutableStateOf(false) }
+    var typewriter by rememberSaveable { mutableStateOf(false) }
     // The new cards are instant; the spinner stays briefly so the refresh is seen.
     LaunchedEffect(refreshing) {
         if (refreshing) {
@@ -145,6 +147,12 @@ fun HomeScreen(
                     ) { Text(if (busy) "Thinking…" else "Ask AI") }
                 }
             }
+            FilterChip(
+                selected = typewriter,
+                onClick = { typewriter = !typewriter },
+                label = { Text("Typewriter") },
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
             suggestions?.notice?.let { Text(it, Modifier.padding(horizontal = 16.dp)) }
 
             PullToRefreshBox(
@@ -160,12 +168,15 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     if (ai != null) {
-                        item(key = "ai") { PreviewCard("AI pick", ai.spec, ClipSize.SQUARE) { open(ai.spec) } }
+                        item(key = "ai") {
+                            val spec = ai.spec.copy(typewriter = typewriter)
+                            PreviewCard("AI pick", spec, ClipSize.SQUARE) { open(spec) }
+                        }
                     }
                     items(Animation.entries, key = { it.id }) { animation ->
-                        val spec = remember(shown, animation, design) {
+                        val spec = remember(shown, animation, design, typewriter) {
                             val look = LOOKS[(animation.ordinal + design) % LOOKS.size]
-                            specWith(shown, animation, look, animation.ordinal + design)
+                            specWith(shown, animation, look, animation.ordinal + design)?.copy(typewriter = typewriter)
                         }
                         if (spec != null) PreviewCard(animation.title, spec, ClipSize.SQUARE) { open(spec) }
                     }

@@ -4,6 +4,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.example.textanimation.scene.buildSpec
 import com.example.textanimation.spec.TextStyle
 import com.example.textanimation.spec.validateSpec
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -12,10 +13,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.File
 
 class SavedPresetsTest {
     @get:Rule val folder = TemporaryFolder()
@@ -24,10 +25,11 @@ class SavedPresetsTest {
 
     @Test fun keepsLookAnimationAndPace() {
         val style = TextStyle(color = "#F44336")
-        val saved = SavedPreset("x", buildSpec("Nepal", style)!!.withDuration(2000))
+        val saved = SavedPreset("x", buildSpec("Nepal", style)!!.withDuration(2000).copy(typewriter = true))
         val applied = saved.applyTo("my cat")
         assertEquals(emptyList<String>(), validateSpec(applied))
         assertEquals(style, applied.style)
+        assertTrue(applied.typewriter)
         assertEquals(listOf("zoom", "zoom"), applied.acts.map { it.animationId })
         assertEquals(4000, applied.durationMs)
     }
