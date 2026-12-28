@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import com.example.textanimation.render.drawFrame
 import com.example.textanimation.scene.letterAt
+import com.example.textanimation.scene.shotAt
 import com.example.textanimation.settings.ClipSize
 import com.example.textanimation.spec.AnimationSpec
 import com.example.textanimation.spec.TextStyle
@@ -36,13 +37,16 @@ import com.example.textanimation.spec.ZOOM_RANGE
 
 private const val LOOP_PAUSE_MS = 500L
 private const val HOLD_MS = 2000L
+// A resting finger wobbles, so it may wander this many touch slops and still count as holding.
+private const val HOLD_WOBBLE = 3f
 
 /** What a touch turned out to be before the hold time ran out. */
 private enum class Touch { TAP, OTHER }
 
 /**
  * Loops the clip using the same drawing code as export. With the callbacks set, the canvas is also the
- * editor: tap a letter, pinch to resize, hold then drag to move, or hold and lift for a menu.
+ * editor: tap a letter, pinch to resize, hold to start arranging. While arranging the animation stands still
+ * and one finger drags the text.
  */
 @Composable
 fun Preview(
@@ -54,14 +58,20 @@ fun Preview(
     onLetterTap: ((Int) -> Unit)? = null,
     /** Given the new size and position once the fingers lift, so one gesture is one undo step. */
     onRestyle: ((TextStyle) -> Unit)? = null,
-    /** Given where the finger rested when it was held and lifted without moving. */
-    onHold: ((Offset) -> Unit)? = null,
+    arranging: Boolean = false,
+    /** Called once a finger has rested on the canvas long enough. */
+    onHold: (() -> Unit)? = null,
 ) {
     var time by remember { mutableLongStateOf(0L) }
+    var grabbed by remember { mutableStateOf(false) }
+    val arrangingNow by rememberUpdatedState(arranging)
     LaunchedEffect(spec) {
         val start = withFrameMillis { it }
         while (true) {
-            withFrameMillis { time = (it - start) % (spec.durationMs + LOOP_PAUSE_MS) }
+            withFrameMillis {
+                // The clock stops while the text is being arranged, so the same part stays on screen.
+                if (!grabbed && !arrangingNow) time = (it - start) % (spec.durationMs + LOOP_PAUSE_MS)
+            }
         }
     }
 
@@ -75,7 +85,8 @@ fun Preview(
     // The change in progress, not yet given to the caller.
     var pinch by remember { mutableFloatStateOf(1f) }
     var drag by remember { mutableStateOf(Offset.Zero) }
-    var grabbed by remember { mutableStateOf(false) }
+    // Standing still, the part on screen is shown at its end, where every letter is at rest.
+    fun restTime() = shotAt(latest, time).let { it.startMs + it.spec.durationMs - 1 }
     fun adjusted(style: TextStyle, width: Float, height: Float) = style.copy(
         zoom = (style.zoom * pinch).coerceIn(ZOOM_RANGE.start, ZOOM_RANGE.endInclusive),
         positionX = (style.positionX + drag.x / width).coerceIn(0.0, 1.0),
@@ -93,7 +104,7 @@ fun Preview(
                     val event = awaitPointerEvent()
                     val finger = event.changes.firstOrNull { it.id == down.id }
                     val strayed = finger != null &&
-                        (finger.position - down.position).getDistance() > viewConfiguration.touchSlop
+                        (finger.position - down.position).getDistance() > viewConfiguration.touchSlop * HOLD_WOBBLE
                     touch = when {
                         event.changes.count { it.pressed } >= 2 || strayed -> Touch.OTHER
                         event.changes.none { it.pressed } -> Touch.TAP
@@ -105,20 +116,20 @@ fun Preview(
             if (first == Touch.TAP) {
                 val width = this.size.width
                 val height = this.size.height
-                letterAt(latest, down.position.x, down.position.y, width, height, time)?.let { tapped?.invoke(it) }
+                val shownAt = if (arrangingNow) restTime() else time
+                letterAt(latest, down.position.x, down.position.y, width, height, shownAt)?.let { tapped?.invoke(it) }
                 return@awaitEachGesture
             }
 
-            val holding = first == null
-            if (holding) {
-                grabbed = true
+            if (first == null && !arrangingNow) {
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                held?.invoke()
             }
-            var fingers = 1
+            val holding = first == null || arrangingNow
+            grabbed = holding
             do {
                 val event = awaitPointerEvent()
                 val pressed = event.changes.count { it.pressed }
-                fingers = maxOf(fingers, pressed)
                 if (pressed >= 2) {
                     pinch *= event.calculateZoom()
                     event.changes.forEach { it.consume() }
@@ -132,8 +143,6 @@ fun Preview(
             if (!moved) drag = Offset.Zero
             if (moved || pinch != 1f) {
                 restyled?.invoke(adjusted(latest.style, this.size.width.toFloat(), this.size.height.toFloat()))
-            } else if (holding && fingers == 1) {
-                held?.invoke(down.position)
             }
             pinch = 1f
             drag = Offset.Zero
@@ -148,10 +157,12 @@ fun Preview(
         val drawn = if (!changing) spec else {
             spec.copy(style = adjusted(spec.style, this.size.width, this.size.height))
         }
+        val still = arranging || grabbed
+        val shownAt = if (still) restTime() else time
         drawIntoCanvas {
-            drawFrame(it.nativeCanvas, drawn, time, this.size.width.toInt(), this.size.height.toInt(), background)
+            drawFrame(it.nativeCanvas, drawn, shownAt, this.size.width.toInt(), this.size.height.toInt(), background)
         }
-        // Shows that the text has been picked up.
-        if (grabbed) drawRect(outline, style = Stroke(4.dp.toPx()))
+        // Shows that the text can be moved.
+        if (still) drawRect(outline, style = Stroke(4.dp.toPx()))
     }
 }

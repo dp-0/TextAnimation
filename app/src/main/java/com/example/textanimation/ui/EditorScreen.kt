@@ -1,5 +1,6 @@
 package com.example.textanimation.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -25,8 +25,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -46,14 +44,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.example.textanimation.config.LIMITS
 import com.example.textanimation.editor.EditorViewModel
@@ -98,7 +94,9 @@ fun EditorScreen(model: EditorViewModel) {
     val context = LocalContext.current
     var naming by rememberSaveable { mutableStateOf(false) }
     var tapped by rememberSaveable { mutableStateOf<Int?>(null) }
-    var menuAt by remember { mutableStateOf<Offset?>(null) }
+    // Holding the canvas pauses it for moving and editing, until Done or Back.
+    var arranging by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = arranging) { arranging = false }
     var editingText by rememberSaveable { mutableStateOf(false) }
     // Null plays the whole clip; a number loops that scene alone, so its letters are easy to tap.
     var chosenScene by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -168,46 +166,15 @@ fun EditorScreen(model: EditorViewModel) {
             val tallest = maxHeight * if (wide) 0.75f else 0.6f
             val preview: @Composable (Modifier) -> Unit = { modifier ->
                 Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box {
-                        Preview(
-                            shot?.spec ?: spec,
-                            size,
-                            Modifier.heightIn(max = tallest),
-                            onLetterTap = { tapped = (shot?.offset ?: 0) + it },
-                            onRestyle = { model.edit(spec.withStyle(it)) },
-                            onHold = { menuAt = it },
-                        )
-                        menuAt?.let { at ->
-                            // A point for the menu to hang from, where the finger was.
-                            Box(Modifier.offset { IntOffset(at.x.roundToInt(), at.y.roundToInt()) }) {
-                                DropdownMenu(expanded = true, onDismissRequest = { menuAt = null }) {
-                                    DropdownMenuItem(
-                                        text = { Text("Edit text") },
-                                        onClick = {
-                                            menuAt = null
-                                            editingText = true
-                                        },
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("Reset size and position") },
-                                        onClick = {
-                                            menuAt = null
-                                            val start = TextStyle()
-                                            model.edit(
-                                                spec.withStyle(
-                                                    style.copy(
-                                                        zoom = start.zoom,
-                                                        positionX = start.positionX,
-                                                        positionY = start.positionY,
-                                                    ),
-                                                ),
-                                            )
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    Preview(
+                        shot?.spec ?: spec,
+                        size,
+                        Modifier.heightIn(max = tallest),
+                        onLetterTap = { tapped = (shot?.offset ?: 0) + it },
+                        onRestyle = { model.edit(spec.withStyle(it)) },
+                        arranging = arranging,
+                        onHold = { arranging = true },
+                    )
                     if (shots.size > 1) {
                         Row(
                             Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
@@ -230,7 +197,24 @@ fun EditorScreen(model: EditorViewModel) {
                             }
                         }
                     }
-                    Text("Tap a letter to animate it. Pinch to resize. Hold to move or edit.", Modifier.padding(8.dp))
+                    if (arranging) {
+                        Text("Paused. Drag to move, pinch to resize.", Modifier.padding(top = 8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = { editingText = true }) { Text("Edit text") }
+                            TextButton(onClick = {
+                                val start = TextStyle()
+                                val reset = style.copy(
+                                    zoom = start.zoom,
+                                    positionX = start.positionX,
+                                    positionY = start.positionY,
+                                )
+                                model.edit(spec.withStyle(reset))
+                            }) { Text("Reset") }
+                            TextButton(onClick = { arranging = false }) { Text("Done") }
+                        }
+                    } else {
+                        Text("Tap a letter to animate it. Hold to move or edit text.", Modifier.padding(8.dp))
+                    }
                 }
             }
             val controls: @Composable (Modifier) -> Unit = { modifier ->
