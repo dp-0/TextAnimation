@@ -69,7 +69,7 @@ class AnimationLibraryTest {
     @Test fun severalLettersTakeTurns() {
         val spec = AnimationSpec("Hi", listOf(Act(0, "jump"), Act(1, "spin")), 6000)
         val rest = points(frame(spec, 0))
-        for (middle in listOf(1500L, 4500L)) assertTrue(points(frame(spec, middle)) != rest)
+        for (middle in listOf(1200L, 4200L)) assertTrue(points(frame(spec, middle)) != rest)
         assertTrue(points(frame(spec.copy(acts = emptyList()), 3000)).isNotEmpty())
     }
 

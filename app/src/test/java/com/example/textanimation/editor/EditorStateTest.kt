@@ -25,7 +25,7 @@ class EditorStateTest {
     @Test fun invalidEditIgnored() = assertEquals(state, state.edit(spec.copy(durationMs = 0)))
     @Test fun switchingALetterOnAndOff() {
         // "Hi you" starts with two animations over 6 seconds, so 3 seconds each.
-        val on = spec.withAct(1, "fly").let { if (spec.acts.any { a -> a.letterIndex == 1 }) spec.withAct(0, "fly") else it }
+        val on = spec.withAct(0, "fly") // The H, beside the i that already moves.
         assertEquals(3, on.acts.size)
         assertEquals(9000, on.durationMs)
         assertEquals(on.acts.map { it.letterIndex }.sorted(), on.acts.map { it.letterIndex })
