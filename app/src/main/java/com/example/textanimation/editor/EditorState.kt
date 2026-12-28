@@ -59,11 +59,17 @@ fun AnimationSpec.withStagger(ms: Long): AnimationSpec {
 
 fun AnimationSpec.withEasing(name: String): AnimationSpec = copy(units = units.map { it.copy(easing = name) })
 
-fun AnimationSpec.withStyle(style: TextStyle): AnimationSpec = copy(style = style)
+/** Picking a new text color also drops per-keyframe colors, which would otherwise hide the choice. */
+fun AnimationSpec.withStyle(style: TextStyle): AnimationSpec {
+    if (style.color == this.style.color) return copy(style = style)
+    return copy(style = style, units = units.map { unit ->
+        unit.copy(keyframes = unit.keyframes.map { it.copy(color = null) })
+    })
+}
 
 /** Rebuilds the motion from a preset, keeping the look. */
 fun AnimationSpec.withMotion(presetId: String, text: String): AnimationSpec = applyPreset(presetId, text, style)
 
-/** True when the text would be drawn in the background's own color. */
+/** True when some unit comes to rest in the background's own color. */
 val AnimationSpec.hasHiddenText: Boolean
-    get() = style.color.equals(style.background, ignoreCase = true)
+    get() = units.any { (it.keyframes.last().color ?: style.color).equals(style.background, ignoreCase = true) }

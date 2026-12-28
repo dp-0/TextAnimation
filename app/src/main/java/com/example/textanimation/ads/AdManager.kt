@@ -1,6 +1,8 @@
 package com.example.textanimation.ads
 
 import android.app.Activity
+import androidx.activity.ComponentActivity
+import androidx.lifecycle.Lifecycle
 import com.google.android.gms.ads.AdError
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.FullScreenContentCallback
@@ -74,7 +76,9 @@ class AdMobInterstitial(private val activity: () -> Activity?) : InterstitialLoa
         val current = ad
         val host = activity()
         ad = null
-        if (current == null || host == null) {
+        // Never put an ad over a screen the user has left.
+        val visible = (host as? ComponentActivity)?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) == true
+        if (current == null || host == null || !visible) {
             AdOutcome.FAILED
         } else {
             suspendCancellableCoroutine { continuation ->

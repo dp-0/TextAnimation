@@ -153,4 +153,19 @@ class EditorViewModelTest {
         model.edit(model.editor.value!!.spec.withStyle(TextStyle(color = "#000000")))
         assertTrue(model.editor.value!!.spec.hasHiddenText)
     }
+    @Test fun changingTextDropsOldSuggestions() = runBlocking {
+        val model = model()
+        model.setText("Hi")
+        model.suggest()
+        withTimeout(5000) { model.suggestions.first { it != null } }
+        model.setText("Bye")
+        assertNull(model.suggestions.value)
+    }
+    @Test fun closingKeepsEditsInRecents() = runBlocking {
+        val model = opened()
+        model.edit(model.editor.value!!.spec.withDuration(3000))
+        model.close()
+        val clip = withTimeout(5000) { model.recents.first { it.firstOrNull()?.spec?.durationMs == 3000L } }
+        assertEquals("Hi", clip.first().text)
+    }
 }

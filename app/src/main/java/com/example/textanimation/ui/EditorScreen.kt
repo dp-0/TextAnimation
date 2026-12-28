@@ -8,6 +8,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -98,74 +100,87 @@ fun EditorScreen(model: EditorViewModel) {
         }
     }
 
-    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = model::close) { Text("Back") }
-            TextButton(onClick = model::undo, enabled = state.past.isNotEmpty()) { Text("Undo") }
-            TextButton(onClick = model::redo, enabled = state.future.isNotEmpty()) { Text("Redo") }
-        }
-        Box(Modifier.fillMaxWidth().height(280.dp), contentAlignment = Alignment.Center) {
-            Preview(spec, size)
-        }
-        if (spec.hasHiddenText) {
-            Text("Text and background are the same color", color = MaterialTheme.colorScheme.error)
-        }
-        message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp)) {
+        val wide = maxWidth > maxHeight
+        val panel: @Composable (Modifier) -> Unit = { modifier ->
+            Column(modifier) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = model::close) { Text("Back") }
+                    TextButton(onClick = model::undo, enabled = state.past.isNotEmpty()) { Text("Undo") }
+                    TextButton(onClick = model::redo, enabled = state.future.isNotEmpty()) { Text("Redo") }
+                }
+                if (spec.hasHiddenText) {
+                    Text("Text and background are the same color", color = MaterialTheme.colorScheme.error)
+                }
+                message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
-        when (val step = export) {
-            ExportUi.Idle -> Unit
-            ExportUi.Ad -> Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Preparing export…")
-                TextButton(onClick = model::cancelExport) { Text("Cancel") }
-            }
-            is ExportUi.Rendering -> Column {
-                LinearProgressIndicator(progress = { step.progress }, modifier = Modifier.fillMaxWidth())
-                TextButton(onClick = model::cancelExport) { Text("Cancel") }
-            }
-            is ExportUi.ReadyToSave -> Button(onClick = { pickDestination(step) }) { Text("Save file") }
-            is ExportUi.Error -> Text(step.message, color = MaterialTheme.colorScheme.error)
-            ExportUi.Saved -> Text("Saved")
-        }
+                when (val step = export) {
+                    ExportUi.Idle -> Unit
+                    ExportUi.Ad -> Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Preparing export…")
+                        TextButton(onClick = model::cancelExport) { Text("Cancel") }
+                    }
+                    is ExportUi.Rendering -> Column {
+                        LinearProgressIndicator(progress = { step.progress }, modifier = Modifier.fillMaxWidth())
+                        TextButton(onClick = model::cancelExport) { Text("Cancel") }
+                    }
+                    is ExportUi.ReadyToSave -> Button(onClick = { pickDestination(step) }) { Text("Save file") }
+                    is ExportUi.Error -> Text(step.message, color = MaterialTheme.colorScheme.error)
+                    ExportUi.Saved -> Text("Saved")
+                }
 
-        Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Picker(
-                "Motion",
-                PRESETS.firstOrNull { it.id == spec.motionId }?.name ?: "AI",
-                PRESETS,
-                { it.name },
-            ) { model.edit(spec.withMotion(it.id, state.text)) }
-            CommitSlider("Duration: %.1f s".format(spec.durationMs / 1000f), spec.durationMs.toFloat(), 500f..10_000f) {
-                model.edit(spec.withDuration(it.toLong()))
-            }
-            CommitSlider("Delay between units: ${spec.staggerMs} ms", spec.staggerMs.toFloat(), 0f..1000f) {
-                model.edit(spec.withStagger(it.toLong()))
-            }
-            Picker("Easing", spec.units.first().easing, EASINGS.toList(), { it }) { model.edit(spec.withEasing(it)) }
-            Picker("Font", style.font.name.label(), FontChoice.entries, { it.name.label() }) {
-                model.edit(spec.withStyle(style.copy(font = it)))
-            }
-            CommitSlider("Text size", style.sizeFraction.toFloat(), 0.04f..0.4f) {
-                model.edit(spec.withStyle(style.copy(sizeFraction = it.toDouble())))
-            }
-            CommitSlider("Position left to right", style.positionX.toFloat(), 0f..1f) {
-                model.edit(spec.withStyle(style.copy(positionX = it.toDouble())))
-            }
-            CommitSlider("Position top to bottom", style.positionY.toFloat(), 0f..1f) {
-                model.edit(spec.withStyle(style.copy(positionY = it.toDouble())))
-            }
-            Swatches("Text color", style.color) { model.edit(spec.withStyle(style.copy(color = it))) }
-            Swatches("Background", style.background) { model.edit(spec.withStyle(style.copy(background = it))) }
-        }
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Picker(
+                        "Motion",
+                        PRESETS.firstOrNull { it.id == spec.motionId }?.name ?: "AI",
+                        PRESETS,
+                        { it.name },
+                    ) { model.edit(spec.withMotion(it.id, state.text)) }
+                    CommitSlider("Duration: %.1f s".format(spec.durationMs / 1000f), spec.durationMs.toFloat(), 500f..10_000f) {
+                        model.edit(spec.withDuration(it.toLong()))
+                    }
+                    CommitSlider("Delay between units: ${spec.staggerMs} ms", spec.staggerMs.toFloat(), 0f..1000f) {
+                        model.edit(spec.withStagger(it.toLong()))
+                    }
+                    Picker("Easing", spec.units.first().easing, EASINGS.toList(), { it }) { model.edit(spec.withEasing(it)) }
+                    Picker("Font", style.font.name.label(), FontChoice.entries, { it.name.label() }) {
+                        model.edit(spec.withStyle(style.copy(font = it)))
+                    }
+                    CommitSlider("Text size", style.sizeFraction.toFloat(), 0.04f..0.4f) {
+                        model.edit(spec.withStyle(style.copy(sizeFraction = it.toDouble())))
+                    }
+                    CommitSlider("Position left to right", style.positionX.toFloat(), 0f..1f) {
+                        model.edit(spec.withStyle(style.copy(positionX = it.toDouble())))
+                    }
+                    CommitSlider("Position top to bottom", style.positionY.toFloat(), 0f..1f) {
+                        model.edit(spec.withStyle(style.copy(positionY = it.toDouble())))
+                    }
+                    Swatches("Text color", style.color) { model.edit(spec.withStyle(style.copy(color = it))) }
+                    Swatches("Background", style.background) { model.edit(spec.withStyle(style.copy(background = it))) }
+                }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = { naming = true }) { Text("Save as preset") }
-            Button(
-                onClick = { exporting = true },
-                enabled = export != ExportUi.Ad && export !is ExportUi.Rendering,
-            ) { Text("Export") }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { naming = true }) { Text("Save as preset") }
+                    Button(
+                        onClick = { exporting = true },
+                        enabled = export != ExportUi.Ad && export !is ExportUi.Rendering,
+                    ) { Text("Export") }
+                }
+            }
+        }
+        if (wide) {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) { Preview(spec, size) }
+                panel(Modifier.weight(1f).fillMaxHeight())
+            }
+        } else {
+            Column {
+                Box(Modifier.fillMaxWidth().height(280.dp), contentAlignment = Alignment.Center) { Preview(spec, size) }
+                panel(Modifier.weight(1f))
+            }
         }
     }
 

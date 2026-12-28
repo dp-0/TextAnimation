@@ -120,6 +120,9 @@ class HttpAiClient(
         return trimmed.substringAfter('\n').substringBeforeLast("```")
     }
 
-    private fun sameText(spec: AnimationSpec, text: String): Boolean =
-        spec.units.joinToString("") { it.text } == text.filterNot { it.isWhitespace() }
+    /** The units must spell the typed text, with spaces in the same places. */
+    private fun sameText(spec: AnimationSpec, text: String): Boolean {
+        val spelled = spec.units.mapIndexed { i, unit -> if (i > 0 && unit.spaceBefore) " ${unit.text}" else unit.text }
+        return spelled.joinToString("") == text.trim().split(Regex("\\s+")).joinToString(" ")
+    }
 }

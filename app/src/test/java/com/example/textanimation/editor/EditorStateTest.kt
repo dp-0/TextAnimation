@@ -1,5 +1,7 @@
 package com.example.textanimation.editor
 
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import com.example.textanimation.analysis.applyPreset
 import com.example.textanimation.spec.TextStyle
 import com.example.textanimation.spec.validateSpec
@@ -32,5 +34,13 @@ class EditorStateTest {
     @Test fun changingMotionKeepsStyle() {
         val styled = spec.withStyle(TextStyle(color = "#FF0000"))
         assertEquals("#FF0000", styled.withMotion("snap", "Hello").style.color)
+    }
+    @Test fun pickingAColorOverridesKeyframeColors() {
+        val unit = spec.units.first()
+        val colored = spec.copy(units = listOf(unit.copy(keyframes = unit.keyframes.map { it.copy(color = "#000000") })))
+        assertTrue(colored.hasHiddenText)
+        val recolored = colored.withStyle(colored.style.copy(color = "#FF0000"))
+        assertTrue(recolored.units.first().keyframes.all { it.color == null })
+        assertFalse(recolored.hasHiddenText)
     }
 }

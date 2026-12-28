@@ -116,4 +116,9 @@ class AiClientTest {
         assertFalse(isAllowedBaseUrl("ftp://x", true))
         assertFalse(isAllowedBaseUrl("", true))
     }
+    @Test fun wrongSpacingIsInvalid() {
+        val two = specJson.replace("\"text\":\"Hi\"", "\"text\":\"Hiyou\"")
+        reply(envelope(Protocol.ANTHROPIC, two))
+        assertEquals(failed(Reason.INVALID), suggest(text = "Hi you"))
+    }
 }

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.textanimation.ai.AiClient
 import com.example.textanimation.analysis.message
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,8 +48,16 @@ class SettingsViewModel(
             return
         }
         viewModelScope.launch {
-            repository.save(draft)
-            _state.update { it.copy(errors = emptyList(), status = "Saved") }
+            val status = try {
+                repository.save(draft)
+                "Saved"
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Keystore and storage failures come in many types.
+                "Could not save the settings on this device."
+            }
+            _state.update { it.copy(errors = emptyList(), status = status) }
         }
     }
 

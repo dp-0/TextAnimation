@@ -89,6 +89,8 @@ class EditorViewModel(
     fun setText(value: String) {
         // One past the limit is kept so the user sees why it is refused.
         val kept = value.take(LIMITS.MAX_TEXT_CHARS + 1)
+        // Suggestions were built from the old text.
+        if (kept != _text.value) _suggestions.value = null
         _text.value = kept
         state[TEXT] = kept
         _message.value = null
@@ -103,7 +105,9 @@ class EditorViewModel(
         _busy.value = true
         viewModelScope.launch {
             val current = settings.first()
-            _suggestions.value = service.get(input, current.aiConfig(), current.offlineOnly)
+            val result = service.get(input, current.aiConfig(), current.offlineOnly)
+            // The text may have changed while the provider was answering.
+            if (_text.value.trim() == input) _suggestions.value = result
             _busy.value = false
         }
     }
@@ -127,6 +131,8 @@ class EditorViewModel(
 
     fun close() {
         cancelExport()
+        // Keeps the edits, so "Recent clips" reopens what was on screen.
+        _editor.value?.let { viewModelScope.launch { library.addRecent(RecentClip(it.text, it.spec)) } }
         setEditor(null)
         setExport(ExportUi.Idle)
     }

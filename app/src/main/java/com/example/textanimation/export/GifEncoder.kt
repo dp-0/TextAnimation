@@ -81,20 +81,41 @@ class GifEncoder(private val out: OutputStream, private val width: Int, private 
         }
         val used = (0 until 32768).filter { count[it] > 0 }.sortedByDescending { count[it] }
         val palette = ByteArray(768)
-        val size = minOf(used.size, 256)
-        for (n in 0 until size) {
+        // With too many colours, the last 64 entries cover the whole range so that no rare hue is lost.
+        val exact = if (used.size <= 256) used.size else 256 - 64
+        for (n in 0 until exact) {
             val b = used[n]
             palette[n * 3] = (red[b] / count[b]).toByte()
             palette[n * 3 + 1] = (green[b] / count[b]).toByte()
             palette[n * 3 + 2] = (blue[b] / count[b]).toByte()
             slot[b] = n
         }
-        for (n in size until used.size) {
+        val size = if (used.size <= 256) exact else exact + addCoarse(palette, exact, used)
+        for (n in exact until used.size) {
             val b = used[n]
             slot[b] = nearest(palette, size, red[b] / count[b], green[b] / count[b], blue[b] / count[b])
         }
         for (i in indexed.indices) indexed[i] = slot[bucket(pixels[i])].toByte()
         return palette
+    }
+
+    /** Adds the average colour of each occupied 2-2-2 bit cell from [from] on, and returns how many. */
+    private fun addCoarse(palette: ByteArray, from: Int, used: List<Int>): Int {
+        val sums = Array(64) { IntArray(4) }
+        for (b in used) {
+            val cell = sums[((b shr 13) shl 4) or (((b shr 8) and 3) shl 2) or ((b shr 3) and 3)]
+            cell[0] += red[b]
+            cell[1] += green[b]
+            cell[2] += blue[b]
+            cell[3] += count[b]
+        }
+        var added = 0
+        for (cell in sums) {
+            if (cell[3] == 0) continue
+            for (channel in 0..2) palette[(from + added) * 3 + channel] = (cell[channel] / cell[3]).toByte()
+            added++
+        }
+        return added
     }
 
     private fun nearest(palette: ByteArray, size: Int, r: Int, g: Int, b: Int): Int {

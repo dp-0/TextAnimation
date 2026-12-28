@@ -47,12 +47,22 @@ class KeystoreKeyVault(private val store: DataStore<Preferences>) : KeyVault {
             if (value.isEmpty()) {
                 store.edit { it.remove(CIPHERTEXT) }
             } else {
-                val cipher = Cipher.getInstance(TRANSFORMATION)
-                cipher.init(Cipher.ENCRYPT_MODE, key())
+                val cipher = encryptor()
                 val data = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
                 val encoded = listOf(cipher.iv, data).joinToString(":") { Base64.encodeToString(it, Base64.NO_WRAP) }
                 store.edit { it[CIPHERTEXT] = encoded }
             }
+        }
+    }
+
+    /** A key that has become unusable is replaced once; a second failure is thrown to the caller. */
+    private fun encryptor(): Cipher {
+        fun create() = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key()) }
+        return try {
+            create()
+        } catch (e: Exception) {
+            KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(ALIAS)
+            create()
         }
     }
 
