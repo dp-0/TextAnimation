@@ -66,6 +66,9 @@ Under `app/src/main/java/com/example/textanimation/`:
 - At a move's progress 0 and 1 a letter is at rest.
 - Limits live in `config/Limits.kt`: 200 characters, 30 seconds, 15 frames a second.
 
+Built-in templates live in `editor/BuiltInTemplates.kt`. Their words are original lines written for this
+app: do not add quotes from books, songs or named people.
+
 Canvas gestures: tap a character or stick-man to change it; pinch to resize; hold one second, then drag to move.
 
 ## Before release
