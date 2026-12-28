@@ -215,6 +215,12 @@ private fun restingLetter(spec: AnimationSpec, x: Float, y: Float, width: Int, h
 /** One letter in motion: [position] in the text, and the actor posed for this instant. */
 private class Moving(val position: Int, val word: Int, val index: Int, val left: Float, val top: Float, val actor: Actor)
 
+/** What to draw at [timeMs] on a canvas of [width] by [height] pixels. The spec must be valid. */
+fun sceneFrame(spec: AnimationSpec, timeMs: Long, width: Int, height: Int): SceneFrame {
+    val shot = shotAt(spec, timeMs)
+    return shotFrame(shot.spec, timeMs - shot.startMs, width, height)
+}
+
 private fun shotFrame(spec: AnimationSpec, timeMs: Long, width: Int, height: Int): SceneFrame {
     val text = layout(spec, width, height)
     val cap = text.cap
