@@ -55,7 +55,6 @@ dependencies {
     implementation(libs.coroutines.android)
     implementation(libs.play.services.ads)
     implementation(libs.ump)
-    implementation(libs.gifencoder)
     testImplementation(libs.junit)
     testImplementation(libs.mockwebserver)
     testImplementation(libs.coroutines.test)
