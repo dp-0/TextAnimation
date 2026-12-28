@@ -23,3 +23,6 @@ recent clips and settings. Export asks for file type and shape in a labelled dia
 **Sentences:** shown as short scenes (`scene/Shots.kt`), one moving letter each, up to 30 seconds. With AI on,
 the provider plans the scenes and is told the style made for each character in the text (`ai/Prompt.kt`).
 An unusable reply falls back to the app's own split.
+
+**Library:** Settings opens a character library (`ui/LibraryScreen.kt`). Its tiles and the letter picker
+draw without a background (`ui/AnimationTiles.kt`).

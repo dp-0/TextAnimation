@@ -9,13 +9,22 @@ import com.example.textanimation.scene.sceneFrame
 import com.example.textanimation.spec.AnimationSpec
 
 /** Used by both the preview and export, so they always match. */
-fun drawFrame(canvas: Canvas, spec: AnimationSpec, timeMs: Long, width: Int, height: Int) {
+fun drawFrame(
+    canvas: Canvas,
+    spec: AnimationSpec,
+    timeMs: Long,
+    width: Int,
+    height: Int,
+    background: Boolean = true,
+) {
     val frame = sceneFrame(spec, timeMs, width, height)
 
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    paint.color = Color.parseColor(spec.style.background)
-    // Fill only this clip's area, so a caller may draw into a larger canvas.
-    canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
+    if (background) {
+        paint.color = Color.parseColor(spec.style.background)
+        // Fill only this clip's area, so a caller may draw into a larger canvas.
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
+    }
 
     paint.color = Color.parseColor(spec.style.color)
     paint.style = Paint.Style.STROKE

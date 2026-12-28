@@ -34,6 +34,8 @@ fun Preview(
     spec: AnimationSpec,
     size: ClipSize,
     modifier: Modifier = Modifier,
+    /** False leaves whatever is behind the preview showing. */
+    background: Boolean = true,
     onLetterTap: ((Int) -> Unit)? = null,
     /** Given the new text zoom when two fingers lift. */
     onZoom: ((Double) -> Unit)? = null,
@@ -75,7 +77,7 @@ fun Preview(
     Canvas(canvas.then(tappable).then(pinchable)) {
         val drawn = if (pinch == 1f) spec else spec.copy(style = spec.style.copy(zoom = zoomFor(pinch)))
         drawIntoCanvas {
-            drawFrame(it.nativeCanvas, drawn, time, this.size.width.toInt(), this.size.height.toInt())
+            drawFrame(it.nativeCanvas, drawn, time, this.size.width.toInt(), this.size.height.toInt(), background)
         }
     }
 }
