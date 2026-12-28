@@ -46,6 +46,16 @@ class EditorStateTest {
         assertEquals("fly", changed.acts[0].animationId)
         assertEquals(spec.durationMs, changed.durationMs)
     }
+    @Test fun newTextKeepsTheLookAndTheUnchangedWords() {
+        val styled = spec.withStyle(TextStyle(color = "#F44336")).withAct(0, "fly")
+        val changed = styled.withText("Hi there")!!
+        assertEquals("Hi there", changed.text)
+        assertEquals(styled.style, changed.style)
+        assertEquals(styled.acts.filter { it.letterIndex < 2 }, changed.acts.filter { it.letterIndex < 2 })
+        assertEquals(1, changed.acts.count { it.letterIndex > 2 })
+        assertEquals(emptyList<String>(), validateSpec(changed))
+        assertEquals(null, spec.withText("  "))
+    }
     @Test fun durationStaysInRange() {
         for (ms in listOf(1L, 99_999L)) assertEquals(emptyList<String>(), validateSpec(spec.withDuration(ms)))
     }

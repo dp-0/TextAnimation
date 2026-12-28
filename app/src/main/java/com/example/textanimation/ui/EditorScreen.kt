@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -24,6 +25,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -43,12 +46,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.example.textanimation.config.LIMITS
 import com.example.textanimation.editor.EditorViewModel
@@ -57,12 +62,13 @@ import com.example.textanimation.editor.hasHiddenText
 import com.example.textanimation.editor.withAct
 import com.example.textanimation.editor.withDuration
 import com.example.textanimation.editor.withStyle
+import com.example.textanimation.scene.buildSpec
 import com.example.textanimation.scene.shotsOf
 import com.example.textanimation.scene.withTypewriter
 import com.example.textanimation.settings.AppSettings
 import com.example.textanimation.settings.ClipSize
 import com.example.textanimation.settings.ExportFormat
-import com.example.textanimation.spec.ZOOM_RANGE
+import com.example.textanimation.spec.TextStyle
 import kotlin.math.roundToInt
 
 private val SWATCHES = listOf(
@@ -92,6 +98,8 @@ fun EditorScreen(model: EditorViewModel) {
     val context = LocalContext.current
     var naming by rememberSaveable { mutableStateOf(false) }
     var tapped by rememberSaveable { mutableStateOf<Int?>(null) }
+    var menuAt by remember { mutableStateOf<Offset?>(null) }
+    var editingText by rememberSaveable { mutableStateOf(false) }
     // Null plays the whole clip; a number loops that scene alone, so its letters are easy to tap.
     var chosenScene by rememberSaveable { mutableStateOf<Int?>(null) }
     val shots = shotsOf(spec)
@@ -160,13 +168,46 @@ fun EditorScreen(model: EditorViewModel) {
             val tallest = maxHeight * if (wide) 0.75f else 0.6f
             val preview: @Composable (Modifier) -> Unit = { modifier ->
                 Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Preview(
-                        shot?.spec ?: spec,
-                        size,
-                        Modifier.heightIn(max = tallest),
-                        onLetterTap = { tapped = (shot?.offset ?: 0) + it },
-                        onZoom = { model.edit(spec.withStyle(style.copy(zoom = it))) },
-                    )
+                    Box {
+                        Preview(
+                            shot?.spec ?: spec,
+                            size,
+                            Modifier.heightIn(max = tallest),
+                            onLetterTap = { tapped = (shot?.offset ?: 0) + it },
+                            onRestyle = { model.edit(spec.withStyle(it)) },
+                            onHold = { menuAt = it },
+                        )
+                        menuAt?.let { at ->
+                            // A point for the menu to hang from, where the finger was.
+                            Box(Modifier.offset { IntOffset(at.x.roundToInt(), at.y.roundToInt()) }) {
+                                DropdownMenu(expanded = true, onDismissRequest = { menuAt = null }) {
+                                    DropdownMenuItem(
+                                        text = { Text("Edit text") },
+                                        onClick = {
+                                            menuAt = null
+                                            editingText = true
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Reset size and position") },
+                                        onClick = {
+                                            menuAt = null
+                                            val start = TextStyle()
+                                            model.edit(
+                                                spec.withStyle(
+                                                    style.copy(
+                                                        zoom = start.zoom,
+                                                        positionX = start.positionX,
+                                                        positionY = start.positionY,
+                                                    ),
+                                                ),
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
                     if (shots.size > 1) {
                         Row(
                             Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
@@ -189,7 +230,7 @@ fun EditorScreen(model: EditorViewModel) {
                             }
                         }
                     }
-                    Text("Tap a letter to animate it. Pinch to resize.", Modifier.padding(8.dp))
+                    Text("Tap a letter to animate it. Pinch to resize. Hold to move or edit.", Modifier.padding(8.dp))
                 }
             }
             val controls: @Composable (Modifier) -> Unit = { modifier ->
@@ -212,21 +253,6 @@ fun EditorScreen(model: EditorViewModel) {
                     Section("Colors") {
                         Swatches("Text", style.color) { model.edit(spec.withStyle(style.copy(color = it))) }
                         Swatches("Background", style.background) { model.edit(spec.withStyle(style.copy(background = it))) }
-                    }
-                    Section("Size and position") {
-                        CommitSlider(
-                            "Text size: %d%%".format((style.zoom * 100).roundToInt()),
-                            style.zoom.toFloat(),
-                            ZOOM_RANGE.start.toFloat()..ZOOM_RANGE.endInclusive.toFloat(),
-                        ) {
-                            model.edit(spec.withStyle(style.copy(zoom = it.toDouble())))
-                        }
-                        CommitSlider("Left to right", style.positionX.toFloat(), 0f..1f) {
-                            model.edit(spec.withStyle(style.copy(positionX = it.toDouble())))
-                        }
-                        CommitSlider("Top to bottom", style.positionY.toFloat(), 0f..1f) {
-                            model.edit(spec.withStyle(style.copy(positionY = it.toDouble())))
-                        }
                     }
                 }
             }
@@ -265,6 +291,39 @@ fun EditorScreen(model: EditorViewModel) {
                 model.export(format, size)
             },
             onDismiss = { exporting = false },
+        )
+    }
+
+    if (editingText) {
+        // One line for each part, as a new line starts a new part.
+        var draft by rememberSaveable { mutableStateOf(shots.joinToString("\n") { it.spec.text }) }
+        val usable = buildSpec(draft) != null
+        AlertDialog(
+            onDismissRequest = { editingText = false },
+            title = { Text("Edit text") },
+            text = {
+                OutlinedTextField(
+                    draft,
+                    { draft = it },
+                    label = { Text("Text") },
+                    isError = !usable,
+                    maxLines = 6,
+                    supportingText = {
+                        if (!usable) Text("Use up to ${LIMITS.MAX_TEXT_CHARS} English letters, numbers or basic punctuation")
+                    },
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = usable,
+                    onClick = {
+                        model.changeText(draft)
+                        editingText = false
+                        chosenScene = null
+                    },
+                ) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { editingText = false }) { Text("Cancel") } },
         )
     }
 

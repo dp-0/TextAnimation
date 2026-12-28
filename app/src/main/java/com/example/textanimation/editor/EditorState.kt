@@ -1,7 +1,10 @@
 package com.example.textanimation.editor
 
 import com.example.textanimation.config.LIMITS
+import com.example.textanimation.scene.buildSpec
 import com.example.textanimation.scene.shotsOf
+import com.example.textanimation.scene.startsOf
+import com.example.textanimation.scene.withTypewriter
 import com.example.textanimation.scene.wordsOf
 import com.example.textanimation.spec.Act
 import com.example.textanimation.spec.AnimationSpec
@@ -61,6 +64,26 @@ fun AnimationSpec.withAct(letterIndex: Int, animationId: String?): AnimationSpec
         durationMs = duration.coerceIn(MIN_CLIP_MS, LIMITS.MAX_CLIP_MS),
         scenes = if (scenes.isEmpty()) scenes else resized,
     )
+}
+
+/** New words in the same look. A word left where it was keeps the animations of its letters. */
+fun AnimationSpec.withText(input: String): AnimationSpec? {
+    val fresh = buildSpec(input, style) ?: return null
+    val before = wordsOf(text)
+    val after = wordsOf(fresh.text)
+    val beforeStarts = startsOf(before.map { it.length })
+    val afterStarts = startsOf(after.map { it.length })
+    val kept = after.indices.flatMap { i ->
+        val here = afterStarts[i] until afterStarts[i] + after[i].length
+        if (before.getOrNull(i) != after[i]) {
+            fresh.acts.filter { it.letterIndex in here }
+        } else {
+            val there = beforeStarts[i] until beforeStarts[i] + before[i].length
+            acts.filter { it.letterIndex in there }
+                .map { it.copy(letterIndex = it.letterIndex - beforeStarts[i] + afterStarts[i]) }
+        }
+    }
+    return fresh.copy(acts = kept).withTypewriter(typewriter)
 }
 
 val AnimationSpec.hasHiddenText: Boolean

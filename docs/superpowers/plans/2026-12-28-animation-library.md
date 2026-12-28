@@ -29,3 +29,6 @@ draw without a background (`ui/AnimationTiles.kt`).
 
 **Typewriter:** an option (`AnimationSpec.typewriter`) that types the text in, subtitle style; each
 moving letter starts as the typing reaches it. On by default for more than three words.
+
+**Canvas editing:** pinch to resize; hold two seconds then drag to move, or lift for a menu with Edit text
+(`ui/Preview.kt`). There are no size or position sliders.

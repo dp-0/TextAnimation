@@ -133,7 +133,7 @@ class EditorViewModel(
     fun close() {
         cancelExport()
         // Keeps the edits, so "Recent clips" reopens what was on screen.
-        _editor.value?.let { viewModelScope.launch { library.addRecent(RecentClip(it.text, it.spec)) } }
+        _editor.value?.let { viewModelScope.launch { library.addRecent(RecentClip(it.spec.text, it.spec)) } }
         setEditor(null)
         setExport(ExportUi.Idle)
     }
@@ -141,6 +141,13 @@ class EditorViewModel(
     fun edit(spec: AnimationSpec) = change { it.edit(spec) }
     fun undo() = change { it.undo() }
     fun redo() = change { it.redo() }
+
+    /** Replaces the words being edited, and the typed text to match. */
+    fun changeText(input: String) {
+        val next = _editor.value?.spec?.withText(input.trim()) ?: return
+        edit(next)
+        setText(input.trim())
+    }
 
     fun savePreset(name: String) {
         val spec = _editor.value?.spec ?: return
