@@ -8,6 +8,7 @@ import com.example.textanimation.scene.withTypewriter
 import com.example.textanimation.scene.wordsOf
 import com.example.textanimation.spec.Act
 import com.example.textanimation.spec.AnimationSpec
+import com.example.textanimation.spec.Figure
 import com.example.textanimation.spec.MAX_STICKERS
 import com.example.textanimation.spec.STICKER_SIZE
 import com.example.textanimation.spec.Scene
@@ -55,7 +56,9 @@ fun AnimationSpec.withAct(letterIndex: Int, animationId: String?): AnimationSpec
     val slotsBefore = before.coerceAtLeast(1)
     val slotsAfter = (before + changed.size - acts.size).coerceAtLeast(1)
     // A typewriter's pace follows the text, not the number of letters that move.
-    if (typewriter || slotsBefore == slotsAfter) return copy(acts = changed)
+    // An animated character is a letter again.
+    val kept = if (animationId == null) figures else figures.filter { it.letterIndex != letterIndex }
+    if (typewriter || slotsBefore == slotsAfter) return copy(acts = changed, figures = kept)
 
     val whole = scenes.ifEmpty { listOf(Scene(wordsOf(text).size, durationMs.toInt())) }
     val resized = whole.mapIndexed { i, scene ->
@@ -64,12 +67,21 @@ fun AnimationSpec.withAct(letterIndex: Int, animationId: String?): AnimationSpec
     val duration = durationMs * resized.sumOf { it.weight.toLong() } / whole.sumOf { it.weight.toLong() }
     return copy(
         acts = changed,
+        figures = kept,
         durationMs = duration.coerceIn(MIN_CLIP_MS, LIMITS.MAX_CLIP_MS),
         scenes = if (scenes.isEmpty()) scenes else resized,
     )
 }
 
-/** New words in the same look. A word left where it was keeps the animations of its letters. */
+/** Replaces the character at [letterIndex] with the stick-man doing [move], or restores it when null. */
+fun AnimationSpec.withFigure(letterIndex: Int, move: String?): AnimationSpec {
+    val others = figures.filter { it.letterIndex != letterIndex }
+    if (move == null) return copy(figures = others)
+    return withAct(letterIndex, null)
+        .copy(figures = (others + Figure(letterIndex, move)).sortedBy { it.letterIndex })
+}
+
+/** New words in the same look. A word left where it was keeps what its letters do. */
 fun AnimationSpec.withText(input: String): AnimationSpec? {
     val fresh = buildSpec(input, style) ?: return null
     val before = wordsOf(text)
@@ -86,7 +98,12 @@ fun AnimationSpec.withText(input: String): AnimationSpec? {
                 .map { it.copy(letterIndex = it.letterIndex - beforeStarts[i] + afterStarts[i]) }
         }
     }
-    return fresh.copy(acts = kept, stickers = stickers).withTypewriter(typewriter)
+    val stickMen = after.indices.filter { before.getOrNull(it) == after[it] }.flatMap { i ->
+        val there = beforeStarts[i] until beforeStarts[i] + before[i].length
+        figures.filter { it.letterIndex in there }
+            .map { it.copy(letterIndex = it.letterIndex - beforeStarts[i] + afterStarts[i]) }
+    }
+    return fresh.copy(acts = kept, figures = stickMen, stickers = stickers).withTypewriter(typewriter)
 }
 
 fun AnimationSpec.addSticker(sticker: Sticker): AnimationSpec =

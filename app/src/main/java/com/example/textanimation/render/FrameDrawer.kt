@@ -49,15 +49,6 @@ fun drawSticker(canvas: Canvas, sticker: Sticker, timeMs: Long, width: Int, heig
     val frame = stickerFrame(sticker, timeMs, width, height)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     paint.color = color
-    frame.emoji?.let { emoji ->
-        paint.textSize = emoji.size
-        paint.textAlign = Paint.Align.CENTER
-        val metrics = paint.fontMetrics
-        canvas.save()
-        canvas.rotate(emoji.degrees, emoji.centre.x, emoji.centre.y)
-        canvas.drawText(emoji.text, emoji.centre.x, emoji.centre.y - (metrics.ascent + metrics.descent) / 2, paint)
-        canvas.restore()
-    }
     paint.style = Paint.Style.STROKE
     paint.strokeCap = Paint.Cap.ROUND
     paint.strokeJoin = Paint.Join.ROUND

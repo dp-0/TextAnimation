@@ -15,7 +15,7 @@ class SpecValidatorTest {
     private fun act(a: Act) = valid.copy(acts = listOf(a))
     private fun style(s: TextStyle) = valid.copy(style = s)
 
-    private val man = Sticker(StickerKind.STICKMAN, StickMove.WAVE.id)
+    private val man = Sticker(StickMove.WAVE.id)
     private fun stickers(vararg s: Sticker) = valid.copy(stickers = s.toList())
 
     @Test fun tooManyOrBadStickersAreRejected() {
@@ -24,7 +24,14 @@ class SpecValidatorTest {
         rejects("stickers[0].size", stickers(man.copy(size = 0.9)))
         rejects("stickers[0].x", stickers(man.copy(x = 1.2)))
         rejects("stickers[0].move", stickers(man.copy(move = "fly")))
-        rejects("stickers[0].emoji", stickers(Sticker(StickerKind.EMOJI, EmojiMove.BOUNCE.id)))
+    }
+
+    @Test fun badFiguresAreRejected() {
+        val wave = StickMove.WAVE.id
+        assertEquals(emptyList<String>(), validateSpec(valid.copy(acts = emptyList(), figures = listOf(Figure(1, wave)))))
+        rejects("figures[0].letterIndex", valid.copy(figures = listOf(Figure(2, wave))))
+        rejects("figures[0].move", valid.copy(figures = listOf(Figure(0, "fly"))))
+        rejects("figures[1].letterIndex", valid.copy(figures = listOf(Figure(1, wave), Figure(0, wave))))
     }
 
     @Test fun oldSavedSpecHasNoStickers() {

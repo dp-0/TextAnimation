@@ -35,7 +35,10 @@ fun shotsOf(spec: AnimationSpec): List<Shot> {
         val acts = spec.acts.filter { it.letterIndex in offset until offset + text.length }
             .map { it.copy(letterIndex = it.letterIndex - offset) }
         val length = (end - start).coerceAtLeast(1)
-        val shot = Shot(spec.copy(text = text, acts = acts, durationMs = length, scenes = emptyList()), offset, start)
+        val figures = spec.figures.filter { it.letterIndex in offset until offset + text.length }
+            .map { it.copy(letterIndex = it.letterIndex - offset) }
+        val part = spec.copy(text = text, acts = acts, figures = figures, durationMs = length, scenes = emptyList())
+        val shot = Shot(part, offset, start)
         word += scene.words
         offset += text.length + 1
         shot

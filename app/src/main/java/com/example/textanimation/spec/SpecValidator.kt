@@ -33,18 +33,21 @@ fun validateSpec(spec: AnimationSpec): List<String> {
         check(spec.scenes.sumOf { it.words } == words.size, "scenes", "must cover every word once")
     }
 
+    val moves = StickMove.entries.map { it.id }
     check(spec.stickers.size <= MAX_STICKERS, "stickers", "at most $MAX_STICKERS")
     spec.stickers.forEachIndexed { i, sticker ->
         val path = "stickers[$i]"
         check(sticker.size in STICKER_SIZE, "$path.size", "must be ${STICKER_SIZE.start}..${STICKER_SIZE.endInclusive}")
         check(sticker.x in 0.0..1.0, "$path.x", "must be 0..1")
         check(sticker.y in 0.0..1.0, "$path.y", "must be 0..1")
-        val moves = when (sticker.kind) {
-            StickerKind.STICKMAN -> StickMove.entries.map { it.id }
-            StickerKind.EMOJI -> EmojiMove.entries.map { it.id }
-        }
         check(sticker.move in moves, "$path.move", "is not a known move")
-        check(sticker.kind != StickerKind.EMOJI || sticker.emoji.isNotBlank(), "$path.emoji", "is missing")
+    }
+
+    spec.figures.forEachIndexed { i, figure ->
+        val path = "figures[$i]"
+        check(spec.text.getOrElse(figure.letterIndex) { ' ' } != ' ', "$path.letterIndex", "must point at a character")
+        check(i == 0 || figure.letterIndex > spec.figures[i - 1].letterIndex, "$path.letterIndex", "must rise")
+        check(figure.move in moves, "$path.move", "is not a known move")
     }
 
     spec.acts.forEachIndexed { i, act ->

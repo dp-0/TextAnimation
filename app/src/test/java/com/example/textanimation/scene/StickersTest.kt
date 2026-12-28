@@ -1,9 +1,7 @@
 package com.example.textanimation.scene
 
-import com.example.textanimation.spec.EmojiMove
 import com.example.textanimation.spec.StickMove
 import com.example.textanimation.spec.Sticker
-import com.example.textanimation.spec.StickerKind
 import com.example.textanimation.spec.id
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -15,25 +13,20 @@ private const val W = 1000
 private const val H = 1000
 
 class StickersTest {
-    private val men = StickMove.entries.map { Sticker(StickerKind.STICKMAN, it.id, y = 0.5, size = 0.4) }
-    private val emojis = EmojiMove.entries.map { Sticker(StickerKind.EMOJI, it.id, "x", y = 0.5, size = 0.4) }
+    private val men = StickMove.entries.map { Sticker(it.id, y = 0.5, size = 0.4) }
 
     private fun pose(sticker: Sticker, time: Long): List<Float> {
         val frame = stickerFrame(sticker, time, W, H)
         return frame.lines.flatMap { line -> line.points.flatMap { listOf(it.x, it.y) } } +
-            frame.dots.flatMap { listOf(it.centre.x, it.centre.y, it.radius) } +
-            listOfNotNull(frame.emoji).flatMap { listOf(it.centre.x, it.centre.y, it.size, it.degrees) }
+            frame.dots.flatMap { listOf(it.centre.x, it.centre.y, it.radius) }
     }
 
     @Test fun everyMoveRepeatsEachLoop() {
-        for (sticker in men + emojis) assertEquals(sticker.move, pose(sticker, 250), pose(sticker, 250 + STICKER_LOOP_MS))
+        for (sticker in men) assertEquals(sticker.move, pose(sticker, 250), pose(sticker, 250 + STICKER_LOOP_MS))
     }
 
     @Test fun movesActuallyMove() {
-        for (sticker in men + emojis) {
-            if (sticker.move == EmojiMove.STILL.id) assertEquals(pose(sticker, 0), pose(sticker, 300))
-            else assertNotEquals(sticker.move, pose(sticker, 0), pose(sticker, 300))
-        }
+        for (sticker in men) assertNotEquals(sticker.move, pose(sticker, 0), pose(sticker, 300))
     }
 
     @Test fun posesStayNearTheBox() {

@@ -17,7 +17,6 @@ import com.example.textanimation.settings.ExportFormat
 import com.example.textanimation.spec.AnimationSpec
 import com.example.textanimation.spec.StickMove
 import com.example.textanimation.spec.Sticker
-import com.example.textanimation.spec.StickerKind
 import com.example.textanimation.spec.TextStyle
 import com.example.textanimation.spec.id
 import java.io.File
@@ -43,7 +42,7 @@ class ExportDeviceTest {
 
     @Test fun stickersAreInTheFrame() {
         val plain = buildSpec("Hi", TextStyle(positionY = 0.3))!!
-        val man = Sticker(StickerKind.STICKMAN, StickMove.WAVE.id, y = 0.85)
+        val man = Sticker(StickMove.WAVE.id, y = 0.85)
         fun inked(spec: AnimationSpec): Boolean {
             val bitmap = Bitmap.createBitmap(400, 400, Bitmap.Config.ARGB_8888)
             drawFrame(Canvas(bitmap), spec, 0, 400, 400)

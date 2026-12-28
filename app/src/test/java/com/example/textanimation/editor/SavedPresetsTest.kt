@@ -5,7 +5,6 @@ import com.example.textanimation.scene.buildSpec
 import com.example.textanimation.scene.withTypewriter
 import com.example.textanimation.spec.StickMove
 import com.example.textanimation.spec.Sticker
-import com.example.textanimation.spec.StickerKind
 import com.example.textanimation.spec.TextStyle
 import com.example.textanimation.spec.id
 import com.example.textanimation.spec.validateSpec
@@ -27,8 +26,14 @@ class SavedPresetsTest {
     private val scope = CoroutineScope(Dispatchers.IO + Job())
     @After fun stop() = scope.cancel()
 
+    @Test fun templateGivesNewWordsItsStickMen() {
+        val applied = SavedPreset("x", buildSpec("Nepal")!!.withFigure(0, "run")).applyTo("my cat")
+        assertEquals(listOf("run", "run"), applied.figures.map { it.move })
+        assertEquals(emptyList<String>(), validateSpec(applied))
+    }
+
     @Test fun templateKeepsStickers() {
-        val man = Sticker(StickerKind.STICKMAN, StickMove.WAVE.id)
+        val man = Sticker(StickMove.WAVE.id)
         assertEquals(listOf(man), SavedPreset("x", buildSpec("Nepal")!!.addSticker(man)).applyTo("my cat").stickers)
     }
 

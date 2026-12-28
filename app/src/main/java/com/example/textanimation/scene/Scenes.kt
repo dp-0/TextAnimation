@@ -20,6 +20,10 @@ private const val TYPE_MS = 150L
 private const val MOVE_MS = 2000L
 private const val MAX_MOVE_SHARE = 0.6f
 private const val CURSOR_WEIGHT = 0.5f
+// A stick-man standing in for a character: its slot and height in cap heights, and its stroke beside a letter's.
+private const val FIGURE_WIDTH = 0.8f
+private const val FIGURE_SIDE = 1.06f
+private const val FIGURE_WEIGHT = 0.6f
 
 /** Characters phone keyboards type that mean one we have drawn. */
 private val SAME_AS = mapOf("’" to "'", "‘" to "'", "“" to "\"", "”" to "\"", "…" to "...", "–" to "-", "—" to "-")
@@ -164,7 +168,15 @@ private class TextLayout(val cap: Float, val originX: Float, val originY: Float,
 }
 
 private fun layout(spec: AnimationSpec, width: Int, height: Int): TextLayout {
-    val words = wordsOf(spec.text).map { word -> word.map { requireNotNull(rigFor(it.toString())) } }
+    val plain = wordsOf(spec.text)
+    val replaced = spec.figures.map { it.letterIndex }.toSet()
+    val starts = startsOf(plain.map { it.length })
+    // A replaced character keeps a place wide enough for the stick-man, whatever the letter was.
+    val words = plain.mapIndexed { w, word ->
+        word.mapIndexed { i, letter ->
+            if (starts[w] + i in replaced) Rig(FIGURE_WIDTH, emptyList()) else requireNotNull(rigFor(letter.toString()))
+        }
+    }
 
     // The largest size up to the chosen one at which everything fits.
     var cap = (spec.style.sizeFraction * height * 1.5).toFloat()
@@ -284,8 +296,16 @@ private fun shotFrame(spec: AnimationSpec, timeMs: Long, width: Int, height: Int
             val x = word.lefts[i]
             val y = word.row * LINE_STEP
             val nudge = moving.firstOrNull { it.word == j && it.index == i - 1 }?.actor?.next ?: Nudge()
-            val still = Actor(rig, Pt(0f, 0f), 0f, 0f)
             val dx = pushed(position, x, y) + nudge.dx
+            val figure = spec.figures.firstOrNull { it.letterIndex == position }
+            if (figure != null) {
+                val centre = Pt(x + rig.width / 2 + dx, y + 0.5f + nudge.dy)
+                val (limbs, head) = stickFigure(figure.move, timeMs, centre, FIGURE_SIDE)
+                limbs.forEach { limb -> lines += Line(limb.map { pixel(it.x, it.y) }, FIGURE_WEIGHT) }
+                dots += Dot(pixel(head.centre.x, head.centre.y), head.radius * cap)
+                return@letters
+            }
+            val still = Actor(rig, Pt(0f, 0f), 0f, 0f)
             still.draw(change = still.transform(dx = dx, dy = nudge.dy, degrees = nudge.degrees))
             still.lines.forEach { line -> lines += Line(line.points.map { pixel(x + it.x, y + it.y) }) }
         }

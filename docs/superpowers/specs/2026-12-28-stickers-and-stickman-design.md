@@ -49,3 +49,7 @@ Two or three actions where the stick-man meets the text, likely *kicks a letter*
 
 ## Left to the builder
 Exact poses and timing, picker layout, library version that fits the current compile SDK.
+
+## Change after Stage A was written
+Emoji are removed. The stick-man can also replace any character of the text (`AnimationSpec.figures`),
+chosen from the dialog that opens when the character is tapped.

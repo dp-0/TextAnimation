@@ -1,9 +1,7 @@
 package com.example.textanimation.scene
 
-import com.example.textanimation.spec.EmojiMove
 import com.example.textanimation.spec.StickMove
 import com.example.textanimation.spec.Sticker
-import com.example.textanimation.spec.StickerKind
 import com.example.textanimation.spec.id
 import kotlin.math.PI
 import kotlin.math.abs
@@ -18,12 +16,9 @@ private const val STROKE = 0.06f
 private const val HEAD = 0.12f
 private const val ARM = 0.17f
 private const val LEG = 0.19f
-private const val EMOJI_SIZE = 0.85f
-
-class EmojiDraw(val text: String, val centre: Pt, val size: Float, val degrees: Float)
 
 /** One sticker at one moment, in pixels. */
-class StickerFrame(val lines: List<Line>, val dots: List<Dot>, val emoji: EmojiDraw?, val stroke: Float)
+class StickerFrame(val lines: List<Line>, val dots: List<Dot>, val stroke: Float)
 
 private fun side(sticker: Sticker, width: Int, height: Int) = (sticker.size * min(width, height)).toFloat()
 
@@ -38,35 +33,27 @@ fun stickerAt(stickers: List<Sticker>, x: Float, y: Float, width: Int, height: I
 fun stickerFrame(sticker: Sticker, timeMs: Long, width: Int, height: Int): StickerFrame {
     val side = side(sticker, width, height)
     val centre = Pt((sticker.x * width).toFloat(), (sticker.y * height).toFloat())
+    val (lines, head) = stickFigure(sticker.move, timeMs, centre, side, sticker.flipped)
+    return StickerFrame(lines.map { Line(it) }, listOf(head), side * STROKE)
+}
+
+/** The limbs and head of a stick-man filling a square of [side] around [centre]. */
+fun stickFigure(
+    moveId: String,
+    timeMs: Long,
+    centre: Pt,
+    side: Float,
+    flipped: Boolean = false,
+): Pair<List<List<Pt>>, Dot> {
     val phase = (timeMs % STICKER_LOOP_MS) / STICKER_LOOP_MS.toFloat()
     val wave = sin(2 * PI * phase).toFloat()
     // Twice a loop, and starting at its peak.
     val beat = cos(4 * PI * phase).toFloat()
-
-    if (sticker.kind == StickerKind.EMOJI) {
-        var x = centre.x
-        var y = centre.y
-        var size = side * EMOJI_SIZE
-        var degrees = 0f
-        when (EmojiMove.entries.firstOrNull { it.id == sticker.move }) {
-            EmojiMove.BOUNCE -> y -= side * 0.25f * abs(wave)
-            EmojiMove.SPIN -> degrees = 360f * phase
-            EmojiMove.PULSE -> size *= 0.85f + 0.15f * wave
-            EmojiMove.SHAKE -> x += side * 0.08f * beat
-            EmojiMove.STILL, null -> Unit
-        }
-        return StickerFrame(emptyList(), emptyList(), EmojiDraw(sticker.emoji, Pt(x, y), size, degrees), side * STROKE)
-    }
-    val move = StickMove.entries.firstOrNull { it.id == sticker.move } ?: StickMove.WAVE
+    val move = StickMove.entries.firstOrNull { it.id == moveId } ?: StickMove.WAVE
     val (lines, head) = stickMan(move, wave, beat)
-    val mirror = if (sticker.flipped) -1f else 1f
-    fun pixel(p: Pt) = Pt(centre.x + p.x * mirror * side, centre.y + p.y * side)
-    return StickerFrame(
-        lines.map { points -> Line(points.map(::pixel)) },
-        listOf(Dot(pixel(head), HEAD * side)),
-        null,
-        side * STROKE,
-    )
+    val mirror = if (flipped) -1f else 1f
+    fun placed(p: Pt) = Pt(centre.x + p.x * mirror * side, centre.y + p.y * side)
+    return lines.map { it.map(::placed) } to Dot(placed(head), HEAD * side)
 }
 
 /** The angles of a limb's two halves; 0 points right and 90 down. */

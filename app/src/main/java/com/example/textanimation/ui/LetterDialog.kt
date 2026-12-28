@@ -1,10 +1,13 @@
 package com.example.textanimation.ui
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -14,12 +17,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.textanimation.scene.defaultAnimation
 import com.example.textanimation.spec.AnimationSpec
+import com.example.textanimation.spec.StickMove
+import com.example.textanimation.spec.id
 
-/** Switches one character's animation on or off, and picks it from live previews of the whole library. */
+/** Animates one character from live previews of the library, or swaps it for a stick-man. */
 @Composable
-fun LetterDialog(spec: AnimationSpec, index: Int, onPick: (String?) -> Unit, onDismiss: () -> Unit) {
+fun LetterDialog(
+    spec: AnimationSpec,
+    index: Int,
+    onPick: (String?) -> Unit,
+    onFigure: (String?) -> Unit,
+    onDismiss: () -> Unit,
+) {
     val character = spec.text[index]
     val current = spec.acts.firstOrNull { it.letterIndex == index }?.animationId
+    val figure = spec.figures.firstOrNull { it.letterIndex == index }?.move
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Letter '$character'") },
@@ -31,6 +43,13 @@ fun LetterDialog(spec: AnimationSpec, index: Int, onPick: (String?) -> Unit, onD
                         checked = current != null,
                         onCheckedChange = { on -> onPick(if (on) defaultAnimation(character).id else null) },
                     )
+                }
+                Text("Or swap it for a stick-man")
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = figure == null, onClick = { onFigure(null) }, label = { Text("Letter") })
+                    StickMove.entries.forEach { move ->
+                        FilterChip(selected = figure == move.id, onClick = { onFigure(move.id) }, label = { Text(move.title) })
+                    }
                 }
                 AnimationTiles(character, current, onPick)
             }

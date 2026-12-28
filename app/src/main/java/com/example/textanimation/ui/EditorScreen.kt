@@ -59,6 +59,7 @@ import com.example.textanimation.editor.hasHiddenText
 import com.example.textanimation.editor.removeSticker
 import com.example.textanimation.editor.withAct
 import com.example.textanimation.editor.withDuration
+import com.example.textanimation.editor.withFigure
 import com.example.textanimation.editor.withSticker
 import com.example.textanimation.editor.withStyle
 import com.example.textanimation.scene.buildSpec
@@ -221,9 +222,9 @@ fun EditorScreen(model: EditorViewModel) {
                             TextButton(onClick = { arranging = false }) { Text("Done") }
                         }
                     } else {
-                        Text("Tap a letter or sticker to change it. Hold to move.", Modifier.padding(top = 8.dp))
+                        Text("Tap a letter or stick-man to change it. Hold to move.", Modifier.padding(top = 8.dp))
                         TextButton(enabled = spec.stickers.size < MAX_STICKERS, onClick = { addingSticker = true }) {
-                            Text("+ Add sticker")
+                            Text("+ Add stick-man")
                         }
                     }
                 }
@@ -270,6 +271,7 @@ fun EditorScreen(model: EditorViewModel) {
             spec = spec,
             index = index,
             onPick = { model.edit(spec.withAct(index, it)) },
+            onFigure = { model.edit(spec.withFigure(index, it)) },
             onDismiss = { tapped = null },
         )
     }

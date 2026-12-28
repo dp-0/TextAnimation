@@ -37,4 +37,6 @@ data class AnimationSpec(
     /** Words type in like a subtitle, each before its letter moves, instead of all showing at once. */
     val typewriter: Boolean = false,
     val stickers: List<Sticker> = emptyList(),
+    /** In reading order; these characters are not drawn as letters. */
+    val figures: List<Figure> = emptyList(),
 )

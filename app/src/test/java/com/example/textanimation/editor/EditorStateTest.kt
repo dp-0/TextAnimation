@@ -3,10 +3,10 @@ package com.example.textanimation.editor
 import com.example.textanimation.scene.buildSpec
 import com.example.textanimation.scene.shotsOf
 import com.example.textanimation.scene.withTypewriter
+import com.example.textanimation.spec.Figure
 import com.example.textanimation.spec.MAX_STICKERS
 import com.example.textanimation.spec.StickMove
 import com.example.textanimation.spec.Sticker
-import com.example.textanimation.spec.StickerKind
 import com.example.textanimation.spec.TextStyle
 import com.example.textanimation.spec.id
 import com.example.textanimation.spec.validateSpec
@@ -71,7 +71,7 @@ class EditorStateTest {
     }
 
     @Test fun stickerEditsAreClampedAndLimited() {
-        val man = Sticker(StickerKind.STICKMAN, StickMove.WAVE.id)
+        val man = Sticker(StickMove.WAVE.id)
         val one = spec.addSticker(man)
         assertEquals(listOf(man), one.stickers)
         val moved = one.withSticker(0, man.copy(x = 2.0, y = -1.0, size = 5.0)).stickers.single()
@@ -84,7 +84,24 @@ class EditorStateTest {
     }
 
     @Test fun newTextKeepsStickers() {
-        val one = spec.addSticker(Sticker(StickerKind.STICKMAN, StickMove.WAVE.id))
+        val one = spec.addSticker(Sticker(StickMove.WAVE.id))
         assertEquals(one.stickers, one.withText("Bye")!!.stickers)
+    }
+
+    @Test fun aLetterSwapsForTheStickManAndBack() {
+        val start = buildSpec("Hi you")!!
+        val animated = start.acts.first().letterIndex
+        val swapped = start.withFigure(animated, "wave")
+        assertEquals(listOf(Figure(animated, "wave")), swapped.figures)
+        assertEquals(emptyList<Int>(), swapped.acts.map { it.letterIndex }.filter { it == animated })
+        assertEquals(emptyList<String>(), validateSpec(swapped))
+        assertEquals(emptyList<Figure>(), swapped.withFigure(animated, null).figures)
+        assertEquals(emptyList<Figure>(), swapped.withAct(animated, "spin").figures)
+        assertEquals(swapped.figures, swapped.withText("Hi there")!!.figures)
+    }
+
+    @Test fun figuresFollowTheirSentencePart() {
+        val spec = buildSpec("Hi. Bye")!!.withFigure(4, "run")
+        assertEquals(listOf(emptyList(), listOf(Figure(0, "run"))), shotsOf(spec).map { it.spec.figures })
     }
 }
