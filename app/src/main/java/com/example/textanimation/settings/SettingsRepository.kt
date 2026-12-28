@@ -15,7 +15,6 @@ private val BASE_URL = stringPreferencesKey("base_url")
 private val MODEL = stringPreferencesKey("model")
 private val FORMAT = stringPreferencesKey("default_format")
 private val SIZE = stringPreferencesKey("default_size")
-private val OFFLINE = booleanPreferencesKey("offline_only")
 
 private inline fun <reified T : Enum<T>> named(name: String?, fallback: T): T =
     enumValues<T>().firstOrNull { it.name == name } ?: fallback
@@ -32,7 +31,6 @@ class SettingsRepository(private val store: DataStore<Preferences>, private val 
             apiKey = vault.get(),
             defaultFormat = named(it[FORMAT], defaults.defaultFormat),
             defaultSize = named(it[SIZE], defaults.defaultSize),
-            offlineOnly = it[OFFLINE] ?: false,
         )
     }
 
@@ -46,7 +44,6 @@ class SettingsRepository(private val store: DataStore<Preferences>, private val 
             it[MODEL] = s.model.trim()
             it[FORMAT] = s.defaultFormat.name
             it[SIZE] = s.defaultSize.name
-            it[OFFLINE] = s.offlineOnly
         }
     }
 }

@@ -11,7 +11,8 @@ const val STROKE_WIDTH = 0.22f
 private const val LETTER_STEP = STROKE_WIDTH + 0.20f
 private const val WORD_GAP = 0.45f
 private const val LINE_STEP = 2.3f
-private const val MAX_FILL = 0.85f
+// Text fills less than the canvas, so limbs, jumps and swells have room.
+private const val MAX_FILL = 0.7f
 private const val SCENE_MS = 3000L
 
 /** Characters phone keyboards type that mean one we have drawn. */
@@ -84,9 +85,20 @@ fun buildSpec(text: String, style: TextStyle = TextStyle(), choice: Int = 0): An
     return AnimationSpec(joined, acts, durationFor(shots.size), style, scenes)
 }
 
-/** [text] with the app's pick of letters, all of them playing [animation]. Null if it cannot be drawn. */
-fun specWith(text: String, animation: Animation, style: TextStyle = TextStyle()): AnimationSpec? =
-    buildSpec(text, style)?.let { spec -> spec.copy(acts = spec.acts.map { it.copy(animationId = animation.id) }) }
+/**
+ * [text] with one letter of each scene playing [animation]. [turn] steps through the scene's letters, so
+ * neighbouring suggestions move different ones. Null if the text cannot be drawn.
+ */
+fun specWith(text: String, animation: Animation, style: TextStyle = TextStyle(), turn: Int = 0): AnimationSpec? {
+    val spec = buildSpec(text, style) ?: return null
+    val acts = shotsOf(spec).map { shot ->
+        val words = shot.spec.text
+        val letters = words.indices.filter { words[it].isLetterOrDigit() }
+            .ifEmpty { words.indices.filter { words[it] != ' ' } }
+        Act(shot.offset + letters[turn.mod(letters.size)], animation.id)
+    }
+    return spec.copy(acts = acts)
+}
 
 /** Where each word begins in the joined text. */
 fun startsOf(lengths: List<Int>): List<Int> = lengths.runningFold(0) { start, length -> start + length + 1 }.dropLast(1)
@@ -145,6 +157,7 @@ private fun layout(spec: AnimationSpec, width: Int, height: Int): TextLayout {
         if (fits || cap <= 2f) break
         cap *= 0.9f
     }
+    cap *= spec.style.zoom.toFloat()
     val rows = placed.last().row + 1
     val originX = (spec.style.positionX * width).toFloat()
     val originY = (spec.style.positionY * height).toFloat() - ((rows - 1) * LINE_STEP + 1) * cap / 2

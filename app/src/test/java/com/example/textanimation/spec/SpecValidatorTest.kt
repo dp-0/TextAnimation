@@ -29,6 +29,7 @@ class SpecValidatorTest {
     @Test fun unknownAnimation() = rejects("acts[0].animationId", act(Act(0, "melt")))
     @Test fun styleColor() = rejects("style.color", style(TextStyle(color = "#FFF")))
     @Test fun background() = rejects("style.background", style(TextStyle(background = "black")))
+    @Test fun zoom() = rejects("style.zoom", style(TextStyle(zoom = 3.0)))
     @Test fun size() = rejects("style.sizeFraction", style(TextStyle(sizeFraction = 0.6)))
     @Test fun position() = rejects("style.positionX", style(TextStyle(positionX = 2.0)))
 }

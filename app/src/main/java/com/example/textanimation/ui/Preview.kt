@@ -1,6 +1,11 @@
 package com.example.textanimation.ui
 
 import androidx.compose.foundation.Canvas
+import com.example.textanimation.spec.ZOOM_RANGE
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.runtime.Composable
@@ -30,6 +35,8 @@ fun Preview(
     size: ClipSize,
     modifier: Modifier = Modifier,
     onLetterTap: ((Int) -> Unit)? = null,
+    /** Given the new text zoom when two fingers lift. */
+    onZoom: ((Double) -> Unit)? = null,
 ) {
     var time by remember { mutableLongStateOf(0L) }
     LaunchedEffect(spec) {
@@ -45,9 +52,30 @@ fun Preview(
             letterAt(spec, tap.x, tap.y, this.size.width, this.size.height, time)?.let { tapped?.invoke(it) }
         }
     }
-    Canvas(modifier.aspectRatio(size.width.toFloat() / size.height).clipToBounds().then(tappable)) {
+    var pinch by remember { mutableFloatStateOf(1f) }
+    val zoomed by rememberUpdatedState(spec.style.zoom)
+    val resized by rememberUpdatedState(onZoom)
+    fun zoomFor(factor: Float) = (zoomed * factor).coerceIn(ZOOM_RANGE.start, ZOOM_RANGE.endInclusive)
+    // One finger is left alone, so tapping and scrolling still work.
+    val pinchable = if (onZoom == null) Modifier else Modifier.pointerInput(Unit) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false)
+            do {
+                val event = awaitPointerEvent()
+                if (event.changes.count { it.pressed } >= 2) {
+                    pinch *= event.calculateZoom()
+                    event.changes.forEach { it.consume() }
+                }
+            } while (event.changes.any { it.pressed })
+            if (pinch != 1f) resized?.invoke(zoomFor(pinch))
+            pinch = 1f
+        }
+    }
+    val canvas = modifier.aspectRatio(size.width.toFloat() / size.height).clipToBounds()
+    Canvas(canvas.then(tappable).then(pinchable)) {
+        val drawn = if (pinch == 1f) spec else spec.copy(style = spec.style.copy(zoom = zoomFor(pinch)))
         drawIntoCanvas {
-            drawFrame(it.nativeCanvas, spec, time, this.size.width.toInt(), this.size.height.toInt())
+            drawFrame(it.nativeCanvas, drawn, time, this.size.width.toInt(), this.size.height.toInt())
         }
     }
 }

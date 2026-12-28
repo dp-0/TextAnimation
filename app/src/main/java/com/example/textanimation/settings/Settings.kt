@@ -16,9 +16,8 @@ data class AppSettings(
     val apiKey: String = "",
     val defaultFormat: ExportFormat = ExportFormat.MP4,
     val defaultSize: ClipSize = ClipSize.SQUARE,
-    val offlineOnly: Boolean = false,
 ) {
-    override fun toString() = "AppSettings(aiEnabled=$aiEnabled, protocol=$protocol, offlineOnly=$offlineOnly)"
+    override fun toString() = "AppSettings(aiEnabled=$aiEnabled, protocol=$protocol)"
 }
 
 fun validateSettings(s: AppSettings, debug: Boolean): List<String> {

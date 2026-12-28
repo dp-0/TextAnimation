@@ -2,6 +2,8 @@ package com.example.textanimation.spec
 
 import kotlinx.serialization.Serializable
 
+val ZOOM_RANGE = 0.3..2.5
+
 @Serializable
 data class TextStyle(
     val sizeFraction: Double = 0.12,
@@ -9,6 +11,8 @@ data class TextStyle(
     val background: String = "#FAFAFA",
     val positionX: Double = 0.5,
     val positionY: Double = 0.5,
+    /** The user's own scaling of the fitted text; above 1 it may run off the canvas. */
+    val zoom: Double = 1.0,
 )
 
 /** The character at [letterIndex] of the text plays the animation [animationId] from the library. */

@@ -20,6 +20,7 @@ fun validateSpec(spec: AnimationSpec): List<String> {
     check(spec.durationMs in 1..LIMITS.MAX_CLIP_MS, "durationMs", "must be 1..${LIMITS.MAX_CLIP_MS}")
 
     with(spec.style) {
+        check(zoom in ZOOM_RANGE, "style.zoom", "must be ${ZOOM_RANGE.start}..${ZOOM_RANGE.endInclusive}")
         check(sizeFraction in 0.02..0.5, "style.sizeFraction", "must be 0.02..0.5")
         check(COLOR.matches(color), "style.color", "must be #RRGGBB")
         check(COLOR.matches(background), "style.background", "must be #RRGGBB")

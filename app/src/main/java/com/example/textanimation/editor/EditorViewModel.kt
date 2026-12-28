@@ -106,7 +106,7 @@ class EditorViewModel(
         _busy.value = true
         viewModelScope.launch {
             val current = settings.first()
-            val result = service.get(input, current.aiConfig(), current.offlineOnly)
+            val result = service.get(input, current.aiConfig())
             // The text may have changed while the provider was answering.
             if (_text.value.trim() == input) _suggestions.value = result
             _busy.value = false

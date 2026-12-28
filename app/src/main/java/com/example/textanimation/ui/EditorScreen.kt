@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -56,10 +56,13 @@ import com.example.textanimation.scene.shotsOf
 import com.example.textanimation.settings.AppSettings
 import com.example.textanimation.settings.ClipSize
 import com.example.textanimation.settings.ExportFormat
+import com.example.textanimation.spec.ZOOM_RANGE
+import kotlin.math.roundToInt
 
 private val SWATCHES = listOf(
     "#FFFFFF", "#000000", "#F44336", "#FF9800", "#FFEB3B",
     "#4CAF50", "#00BCD4", "#2196F3", "#9C27B0", "#E91E63",
+    "#FAFAFA", "#1A1A2E", "#3D1A78", "#0D47A1", "#0B3D2E", "#C8F7DC", "#3E2723", "#FFE0B2",
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -127,15 +130,24 @@ fun EditorScreen(model: EditorViewModel) {
             }
         },
     ) { inner ->
-        BoxWithConstraints(Modifier.fillMaxSize().padding(inner).padding(horizontal = 16.dp)) {
+        BoxWithConstraints(Modifier.fillMaxSize().padding(inner)) {
             val wide = maxWidth > maxHeight
+            // Edge to edge; a tall clip stops here so the controls stay reachable.
+            val tallest = maxHeight * if (wide) 0.75f else 0.6f
             val preview: @Composable (Modifier) -> Unit = { modifier ->
                 Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        Preview(shot?.spec ?: spec, size, onLetterTap = { tapped = (shot?.offset ?: 0) + it })
-                    }
+                    Preview(
+                        shot?.spec ?: spec,
+                        size,
+                        Modifier.heightIn(max = tallest),
+                        onLetterTap = { tapped = (shot?.offset ?: 0) + it },
+                        onZoom = { model.edit(spec.withStyle(style.copy(zoom = it))) },
+                    )
                     if (shots.size > 1) {
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             FilterChip(selected = shot == null, onClick = { chosenScene = null }, label = { Text("All") })
                             shots.forEachIndexed { i, scene ->
                                 FilterChip(
@@ -146,11 +158,14 @@ fun EditorScreen(model: EditorViewModel) {
                             }
                         }
                     }
-                    Text("Tap a letter to change how it moves", Modifier.padding(8.dp))
+                    Text("Tap a letter to animate it. Pinch to resize.", Modifier.padding(8.dp))
                 }
             }
             val controls: @Composable (Modifier) -> Unit = { modifier ->
-                Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(
+                    modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
                     if (spec.hasHiddenText) {
                         Text("Text and background are the same color", color = MaterialTheme.colorScheme.error)
                     }
@@ -164,8 +179,12 @@ fun EditorScreen(model: EditorViewModel) {
                         Swatches("Background", style.background) { model.edit(spec.withStyle(style.copy(background = it))) }
                     }
                     Section("Size and position") {
-                        CommitSlider("Text size", style.sizeFraction.toFloat(), 0.04f..0.4f) {
-                            model.edit(spec.withStyle(style.copy(sizeFraction = it.toDouble())))
+                        CommitSlider(
+                            "Text size: %d%%".format((style.zoom * 100).roundToInt()),
+                            style.zoom.toFloat(),
+                            ZOOM_RANGE.start.toFloat()..ZOOM_RANGE.endInclusive.toFloat(),
+                        ) {
+                            model.edit(spec.withStyle(style.copy(zoom = it.toDouble())))
                         }
                         CommitSlider("Left to right", style.positionX.toFloat(), 0f..1f) {
                             model.edit(spec.withStyle(style.copy(positionX = it.toDouble())))
@@ -183,7 +202,7 @@ fun EditorScreen(model: EditorViewModel) {
                 }
             } else {
                 Column {
-                    preview(Modifier.fillMaxWidth().height(300.dp))
+                    preview(Modifier.fillMaxWidth())
                     controls(Modifier.weight(1f).fillMaxWidth())
                 }
             }

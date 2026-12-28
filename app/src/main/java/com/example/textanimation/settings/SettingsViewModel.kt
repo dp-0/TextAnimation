@@ -63,10 +63,6 @@ class SettingsViewModel(
 
     fun testConnection() {
         val draft = _state.value.draft ?: return
-        if (draft.offlineOnly) {
-            _state.update { it.copy(status = "Offline-only mode is on, so nothing was sent.") }
-            return
-        }
         val wanted = draft.copy(aiEnabled = true)
         val errors = validateSettings(wanted, debug)
         val config = wanted.aiConfig()

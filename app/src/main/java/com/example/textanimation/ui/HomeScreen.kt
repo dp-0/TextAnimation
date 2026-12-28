@@ -31,6 +31,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,8 +50,22 @@ import com.example.textanimation.scene.specWith
 import com.example.textanimation.settings.AppSettings
 import com.example.textanimation.settings.ClipSize
 import com.example.textanimation.spec.AnimationSpec
+import com.example.textanimation.spec.TextStyle
+import kotlin.random.Random
 
 private const val SAMPLE = "Hello"
+
+/** Text on background; the grid takes them in turn, and a picked card keeps its colors. */
+private val LOOKS = listOf(
+    "#000000" to "#FAFAFA",
+    "#FFFFFF" to "#1A1A2E",
+    "#FFEB3B" to "#3D1A78",
+    "#FFFFFF" to "#E91E63",
+    "#0B3D2E" to "#C8F7DC",
+    "#FFFFFF" to "#0D47A1",
+    "#3E2723" to "#FFE0B2",
+    "#00BCD4" to "#000000",
+).map { (color, background) -> TextStyle(color = color, background = background) }
 
 /** Type at the top; below, the typed text in every animation of the library. */
 @Composable
@@ -62,8 +77,10 @@ fun HomeScreen(
     val message by model.message.collectAsState()
     val suggestions by model.suggestions.collectAsState()
     val busy by model.busy.collectAsState()
-    val settings by model.appSettings.collectAsState(AppSettings(offlineOnly = true))
+    val settings by model.appSettings.collectAsState(AppSettings())
     val adsReady by ConsentManager.ready.collectAsState()
+    // A new starting letter each time, kept across rotation so the cards do not jump.
+    val firstTurn = rememberSaveable { Random.nextInt(1000) }
     var focused by remember { mutableStateOf(false) }
     val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val focus = LocalFocusManager.current
@@ -102,7 +119,7 @@ fun HomeScreen(
             )
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Pick an animation", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                if (settings.aiEnabled && !settings.offlineOnly) {
+                if (settings.aiEnabled) {
                     TextButton(
                         enabled = !busy && usable,
                         onClick = {
@@ -131,13 +148,15 @@ fun HomeScreen(
                     Text("All animations", style = MaterialTheme.typography.titleSmall)
                 }
                 items(Animation.entries, key = { it.id }) { animation ->
-                    val spec = remember(shown, animation) { specWith(shown, animation) }
+                    val spec = remember(shown, animation) {
+                        val look = LOOKS[(animation.ordinal + 1) % LOOKS.size]
+                        specWith(shown, animation, look, firstTurn + animation.ordinal)
+                    }
                     if (spec != null) PreviewCard(animation.title, spec, ClipSize.SQUARE) { open(spec) }
                 }
             }
-            val offline = settings.offlineOnly || !hasNetwork()
             // Kept clear of the navigation bar, so a tap meant for a tab does not open an ad.
-            if (adsReady && showBanner(offline, focused, keyboardOpen)) Box(Modifier.padding(bottom = 8.dp)) { HomeBanner() }
+            if (adsReady && showBanner(!hasNetwork(), focused, keyboardOpen)) Box(Modifier.padding(bottom = 8.dp)) { HomeBanner() }
         }
     }
 }

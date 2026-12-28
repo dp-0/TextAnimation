@@ -34,7 +34,7 @@ fun LetterDialog(spec: AnimationSpec, index: Int, onPick: (String?) -> Unit, onD
     val character = spec.text[index]
     val current = spec.acts.firstOrNull { it.letterIndex == index }?.animationId
     // Each tile shows the character alone, low enough that jumps stay in view.
-    val tileStyle = spec.style.copy(sizeFraction = 0.2, positionX = 0.5, positionY = 0.6)
+    val tileStyle = spec.style.copy(sizeFraction = 0.2, zoom = 1.0, positionX = 0.5, positionY = 0.6)
 
     AlertDialog(
         onDismissRequest = onDismiss,

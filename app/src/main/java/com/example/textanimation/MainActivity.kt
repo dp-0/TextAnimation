@@ -28,7 +28,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.createSavedStateHandle
-import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.textanimation.ads.ConsentManager
@@ -41,8 +40,6 @@ import com.example.textanimation.ui.RecentsScreen
 import com.example.textanimation.ui.SettingsScreen
 import com.example.textanimation.ui.TemplatesScreen
 import java.lang.ref.WeakReference
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 
 /** The tabs of the bottom bar. The symbols avoid an icon library. */
 private enum class Screen(val title: String, val symbol: String) {
@@ -74,11 +71,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         app.activity = WeakReference(this)
-        // Offline-only users are never contacted by the consent or ad services.
-        lifecycleScope.launch {
-            app.settings.settings.first { !it.offlineOnly }
-            if (app.hasNetwork()) ConsentManager.ensureConsent(this@MainActivity)
-        }
+        if (app.hasNetwork()) ConsentManager.ensureConsent(this)
         setContent {
             AppTheme {
                 Surface {

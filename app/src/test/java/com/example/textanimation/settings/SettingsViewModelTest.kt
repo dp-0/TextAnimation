@@ -70,13 +70,6 @@ class SettingsViewModelTest {
         withTimeout(5000) { model.state.first { it.status == "Saved" } }
         assertEquals(good, repository.settings.first())
     }
-    @Test fun offlineTestSendsNothing() {
-        val model = model()
-        model.update(good.copy(offlineOnly = true))
-        model.testConnection()
-        assertEquals(0, calls)
-        assertTrue(model.state.value.status!!.contains("Offline"))
-    }
     @Test fun everyReasonReadsDifferently() =
         assertEquals(Reason.entries.size, Reason.entries.map { it.message() }.toSet().size)
 }

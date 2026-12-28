@@ -44,7 +44,7 @@ class SettingsTest {
         val vault = FakeVault()
         val repo = SettingsRepository(store, vault)
         val saved = ai.copy(protocol = Protocol.OPENAI, defaultFormat = ExportFormat.GIF,
-            defaultSize = ClipSize.PORTRAIT, offlineOnly = true)
+            defaultSize = ClipSize.PORTRAIT)
         repo.save(saved)
         assertEquals(saved, repo.settings.first())
         assertFalse(store.data.first().asMap().values.any { it.toString().contains("sk-secret") })

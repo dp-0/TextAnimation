@@ -55,6 +55,11 @@ class AnimationLibraryTest {
         assertNull(specWith(" ", Animation.JUMP))
     }
 
+    @Test fun neighbouringSuggestionsMoveDifferentLetters() {
+        val moved = (0..4).map { specWith("Nepal!", Animation.JUMP, turn = it)!!.acts.single().letterIndex }
+        assertEquals(listOf(0, 1, 2, 3, 4), moved)
+    }
+
     @Test fun aWordThatNamesAnAnimationGetsIt() {
         assertEquals("jump", pick("jump").second)
         assertEquals('k' to "kick", pick("kick"))

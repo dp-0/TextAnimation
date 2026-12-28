@@ -32,8 +32,8 @@ import com.example.textanimation.settings.ExportFormat
 import com.example.textanimation.settings.SettingsViewModel
 
 private const val PRIVACY_NOTE =
-    "Your text is sent only to the provider address you enter here. In offline-only mode nothing is sent " +
-        "and no ads are shown. When online, the ad service may collect device data."
+    "Your text is sent only to the provider address you enter here. When online, the ad service may collect " +
+        "device data."
 
 private fun Protocol.title() = if (this == Protocol.ANTHROPIC) "Anthropic Messages" else "OpenAI-compatible"
 
@@ -79,10 +79,7 @@ fun SettingsScreen(model: SettingsViewModel) {
                     model.update(draft.copy(defaultSize = it))
                 }
             }
-            Section("Privacy") {
-                Toggle("Offline only", draft.offlineOnly) { model.update(draft.copy(offlineOnly = it)) }
-                Text(PRIVACY_NOTE, style = MaterialTheme.typography.bodySmall)
-            }
+            Text(PRIVACY_NOTE, style = MaterialTheme.typography.bodySmall)
             state.errors.forEach { Text(it, color = MaterialTheme.colorScheme.error) }
             state.status?.let { Text(it) }
             Button(onClick = model::save, modifier = Modifier.fillMaxWidth()) { Text("Save") }
