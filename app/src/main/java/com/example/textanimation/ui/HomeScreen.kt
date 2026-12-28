@@ -16,11 +16,11 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -46,6 +46,7 @@ import com.example.textanimation.ads.HomeBanner
 import com.example.textanimation.ads.showBanner
 import com.example.textanimation.config.LIMITS
 import com.example.textanimation.editor.EditorViewModel
+import com.example.textanimation.editor.applyTo
 import com.example.textanimation.scene.Animation
 import com.example.textanimation.scene.buildSpec
 import com.example.textanimation.scene.specWith
@@ -54,10 +55,12 @@ import com.example.textanimation.settings.AppSettings
 import com.example.textanimation.settings.ClipSize
 import com.example.textanimation.spec.AnimationSpec
 import com.example.textanimation.spec.TextStyle
+import com.example.textanimation.spec.validateSpec
 import kotlin.random.Random
 import kotlinx.coroutines.delay
 
 private const val SAMPLE = "Hello"
+private const val TOP_TEMPLATES = 4
 
 /** Text on background; the grid takes them in turn, and a picked card keeps its colors. */
 private val LOOKS = listOf(
@@ -86,8 +89,8 @@ fun HomeScreen(
     // Decides which letter and colors each card gets. Kept across rotation so the cards do not jump.
     var design by rememberSaveable { mutableStateOf(Random.nextInt(1000)) }
     var refreshing by remember { mutableStateOf(false) }
-    // Null follows the text: on for longer sentences.
-    var typewriter by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    val presets by model.savedPresets.collectAsState(emptyList())
+    var allTemplates by rememberSaveable { mutableStateOf(false) }
     // The new cards are instant; the spinner stays briefly so the refresh is seen.
     LaunchedEffect(refreshing) {
         if (refreshing) {
@@ -107,7 +110,8 @@ fun HomeScreen(
     val usable = remember(text) { buildSpec(text) != null }
     // The grid always has something to show, even before anything is typed.
     val shown = if (usable) text else SAMPLE
-    val typed = typewriter ?: (buildSpec(shown)?.typewriter == true)
+    val typed = settings.typewriter
+    val templates = presets.filter { validateSpec(it.spec).isEmpty() }
     val ai = suggestions?.items?.firstOrNull { it.id == "ai" }
 
     fun open(spec: AnimationSpec) {
@@ -150,12 +154,6 @@ fun HomeScreen(
                     ) { Text(if (busy) "Thinking…" else "Ask AI") }
                 }
             }
-            FilterChip(
-                selected = typed,
-                onClick = { typewriter = !typed },
-                label = { Text("Typewriter") },
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
             suggestions?.notice?.let { Text(it, Modifier.padding(horizontal = 16.dp)) }
 
             PullToRefreshBox(
@@ -170,6 +168,27 @@ fun HomeScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    if (templates.isNotEmpty()) {
+                        item(key = "templates", span = { GridItemSpan(maxLineSpan) }) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Your templates", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                                if (templates.size > TOP_TEMPLATES) {
+                                    TextButton(onClick = { allTemplates = !allTemplates }) {
+                                        Text(if (allTemplates) "Show less" else "Show all (${templates.size})")
+                                    }
+                                }
+                            }
+                        }
+                        val visible = if (allTemplates) templates else templates.take(TOP_TEMPLATES)
+                        items(visible, key = { "template:${it.name}" }) { preset ->
+                            // A template keeps its own look and typing, on the text above.
+                            val spec = remember(shown, preset) { preset.applyTo(shown) }
+                            PreviewCard(preset.name, spec, ClipSize.SQUARE) { open(spec) }
+                        }
+                        item(key = "suggestions", span = { GridItemSpan(maxLineSpan) }) {
+                            Text("Suggestions", style = MaterialTheme.typography.titleSmall)
+                        }
+                    }
                     if (ai != null) {
                         item(key = "ai") {
                             val spec = ai.spec.withTypewriter(typed)

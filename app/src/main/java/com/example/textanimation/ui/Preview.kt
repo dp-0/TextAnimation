@@ -36,7 +36,7 @@ import com.example.textanimation.spec.TextStyle
 import com.example.textanimation.spec.ZOOM_RANGE
 
 private const val LOOP_PAUSE_MS = 500L
-private const val HOLD_MS = 2000L
+private const val HOLD_MS = 1000L
 // A resting finger wobbles, so it may wander this many touch slops and still count as holding.
 private const val HOLD_WOBBLE = 3f
 

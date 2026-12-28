@@ -62,6 +62,11 @@ fun SettingsScreen(model: SettingsViewModel) {
                     Text("Character library")
                 }
             }
+            Section("Animation") {
+                Toggle("Typewriter: letters move as they are typed", draft.typewriter) {
+                    model.update(draft.copy(typewriter = it))
+                }
+            }
             Section("AI suggestions") {
                 Toggle("Use an AI provider", draft.aiEnabled) { model.update(draft.copy(aiEnabled = it)) }
                 if (draft.aiEnabled) {

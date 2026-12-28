@@ -15,6 +15,7 @@ private val BASE_URL = stringPreferencesKey("base_url")
 private val MODEL = stringPreferencesKey("model")
 private val FORMAT = stringPreferencesKey("default_format")
 private val SIZE = stringPreferencesKey("default_size")
+private val TYPEWRITER = booleanPreferencesKey("typewriter")
 
 private inline fun <reified T : Enum<T>> named(name: String?, fallback: T): T =
     enumValues<T>().firstOrNull { it.name == name } ?: fallback
@@ -29,6 +30,7 @@ class SettingsRepository(private val store: DataStore<Preferences>, private val 
             baseUrl = it[BASE_URL].orEmpty(),
             model = it[MODEL].orEmpty(),
             apiKey = vault.get(),
+            typewriter = it[TYPEWRITER] ?: true,
             defaultFormat = named(it[FORMAT], defaults.defaultFormat),
             defaultSize = named(it[SIZE], defaults.defaultSize),
         )
@@ -39,6 +41,7 @@ class SettingsRepository(private val store: DataStore<Preferences>, private val 
         vault.set(s.apiKey)
         store.edit {
             it[AI_ENABLED] = s.aiEnabled
+            it[TYPEWRITER] = s.typewriter
             it[PROTOCOL] = s.protocol.name
             it[BASE_URL] = s.baseUrl.trim()
             it[MODEL] = s.model.trim()

@@ -71,13 +71,13 @@ class AnimationLibraryTest {
         assertTrue(spec.scenes.isEmpty())
         assertEquals(listOf("I love my country Nepal"), shotsOf(spec).map { it.spec.text })
         assertEquals(5, spec.acts.size)
-        assertEquals(5450, spec.durationMs) // 23 characters typed, then the last letter's move.
+        assertEquals(15_000, spec.durationMs)
     }
 
     @Test fun onlyPunctuationOrANewLineStartsANewPart() {
         val spec = buildSpec("Hello my friend, I am here.\nBye now")!!
         assertEquals(listOf("Hello my friend,", "I am here.", "Bye now"), shotsOf(spec).map { it.spec.text })
-        assertEquals(listOf(0L, 4400L, 7900L), shotsOf(spec).map { it.startMs })
+        assertEquals(listOf(0L, 9000L, 18_000L), shotsOf(spec).map { it.startMs })
     }
 
     @Test fun eachSceneIsShownAloneAndCanBeTapped() {
@@ -101,9 +101,9 @@ class AnimationLibraryTest {
         assertTrue(points(frame(spec.copy(acts = emptyList()), 3000)).isNotEmpty())
     }
 
-    @Test fun sentencesOverThreeWordsTypeInByDefault() {
-        assertTrue(!buildSpec("one two three")!!.typewriter)
-        assertTrue(buildSpec("one two three four")!!.typewriter)
+    @Test fun typingRetimesEachPart() {
+        val typed = buildSpec("Hello my friend, I am here.\nBye now")!!.withTypewriter(true)
+        assertEquals(listOf(0L, 4400L, 7900L), shotsOf(typed).map { it.startMs })
     }
 
     @Test fun aLetterMovesAsSoonAsItIsTyped() {

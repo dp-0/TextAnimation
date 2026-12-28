@@ -19,7 +19,6 @@ private const val ACT_MS = 3000L
 private const val TYPE_MS = 150L
 private const val MOVE_MS = 2000L
 private const val MAX_MOVE_SHARE = 0.6f
-private const val TYPED_FROM_WORDS = 4
 private const val CURSOR_WEIGHT = 0.5f
 
 /** Characters phone keyboards type that mean one we have drawn. */
@@ -86,9 +85,8 @@ fun buildSpec(text: String, style: TextStyle = TextStyle(), choice: Int = 0): An
     }
     val parts = partsOf(text)
     val scenes = if (parts.size == 1) emptyList() else parts.map { Scene(it.size, it.size * ACT_MS.toInt()) }
-    val spec = AnimationSpec(joined, acts, durationFor(words.size), style, scenes)
-    // Longer sentences type in unless the user says otherwise.
-    return spec.timed(typed = words.size >= TYPED_FROM_WORDS)
+    // Each part takes its words' turns. Typing is the caller's choice, through withTypewriter.
+    return AnimationSpec(joined, acts, durationFor(words.size), style, scenes).timed(typed = false)
 }
 
 /** Turns typing on or off, retiming the clip to suit. */

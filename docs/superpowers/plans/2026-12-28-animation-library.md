@@ -28,7 +28,9 @@ animation and is told the style made for each character; the app keeps its own p
 draw without a background (`ui/AnimationTiles.kt`).
 
 **Typewriter:** an option (`AnimationSpec.typewriter`) that types the text in, subtitle style; each
-moving letter starts as the typing reaches it. On by default for more than three words.
+moving letter starts as the typing reaches it. A setting, on by default, decides it for new animations.
 
-**Canvas editing:** pinch to resize; hold two seconds then drag to move, or lift for a menu with Edit text
+**Canvas editing:** pinch to resize; hold one second then drag to move, or lift for a menu with Edit text
 (`ui/Preview.kt`). There are no size or position sliders.
+
+**Templates on Create:** saved templates show above the suggestions, four at first with a Show all button.

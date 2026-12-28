@@ -14,6 +14,8 @@ data class AppSettings(
     val baseUrl: String = "",
     val model: String = "",
     val apiKey: String = "",
+    /** New animations type their text in. */
+    val typewriter: Boolean = true,
     val defaultFormat: ExportFormat = ExportFormat.MP4,
     val defaultSize: ClipSize = ClipSize.SQUARE,
 ) {
