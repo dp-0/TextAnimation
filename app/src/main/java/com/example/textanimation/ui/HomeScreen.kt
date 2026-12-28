@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.Card
@@ -88,7 +87,6 @@ fun HomeScreen(
     val usable = remember(text) { buildSpec(text) != null }
     // The grid always has something to show, even before anything is typed.
     val shown = if (usable) text else SAMPLE
-    val auto = remember(shown) { buildSpec(shown) }
     val ai = suggestions?.items?.firstOrNull { it.id == "ai" }
 
     fun open(spec: AnimationSpec) {
@@ -140,12 +138,6 @@ fun HomeScreen(
             ) {
                 if (ai != null) {
                     item(key = "ai") { PreviewCard("AI pick", ai.spec, ClipSize.SQUARE) { open(ai.spec) } }
-                }
-                if (auto != null) {
-                    item(key = "auto") { PreviewCard("Best match", auto, ClipSize.SQUARE) { open(auto) } }
-                }
-                item(key = "heading", span = { GridItemSpan(maxLineSpan) }) {
-                    Text("All animations", style = MaterialTheme.typography.titleSmall)
                 }
                 items(Animation.entries, key = { it.id }) { animation ->
                     val spec = remember(shown, animation) {
