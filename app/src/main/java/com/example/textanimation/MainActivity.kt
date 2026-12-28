@@ -99,7 +99,6 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-}
 
     @Composable
     private fun Tabs(screen: Screen, onPick: (Screen) -> Unit) {
