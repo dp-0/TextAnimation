@@ -47,26 +47,32 @@ fun ExportDialog(
     size: ClipSize,
     onFormat: (ExportFormat) -> Unit,
     onSize: (ClipSize) -> Unit,
+    sharing: Boolean,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Export animation") },
+        title = { Text(if (sharing) "Share animation" else "Export animation") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Choices("File type", ExportFormat.entries, format, { it.title() }, { it.detail() }, onFormat)
                 Choices("Shape", ClipSize.entries, size, { it.title() }, { it.detail() }, onSize)
             }
         },
-        confirmButton = { Button(onClick = onConfirm) { Text("Create file") } },
+        confirmButton = { Button(onClick = onConfirm) { Text(if (sharing) "Share" else "Create file") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
 
 /** Says what the export is doing and what to do next. Shows nothing when idle. */
 @Composable
-fun ExportStatus(step: ExportUi, onCancel: () -> Unit, onSave: (ExportUi.ReadyToSave) -> Unit) {
+fun ExportStatus(
+    step: ExportUi,
+    onCancel: () -> Unit,
+    onSave: (ExportUi.ReadyToSave) -> Unit,
+    onShare: (ExportUi.ReadyToSave) -> Unit,
+) {
     if (step == ExportUi.Idle) return
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -79,7 +85,8 @@ fun ExportStatus(step: ExportUi, onCancel: () -> Unit, onSave: (ExportUi.ReadyTo
                 }
                 is ExportUi.ReadyToSave -> Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Your file is ready", Modifier.weight(1f))
-                    Button(onClick = { onSave(step) }) { Text("Choose where to save") }
+                    TextButton(onClick = { onShare(step) }) { Text("Share") }
+                    Button(onClick = { onSave(step) }) { Text("Save") }
                 }
                 is ExportUi.Error -> Text(step.message, color = MaterialTheme.colorScheme.error)
                 ExportUi.Saved -> Text("✓ Saved to your device")

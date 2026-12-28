@@ -27,6 +27,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
@@ -44,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -85,6 +87,9 @@ fun EditorScreen(model: EditorViewModel) {
     val size = chosenSize ?: settings.defaultSize
     val format = chosenFormat ?: settings.defaultFormat
     var exporting by rememberSaveable { mutableStateOf(false) }
+    // What the next finished clip is for: the share sheet or a file.
+    var sharing by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
     var naming by rememberSaveable { mutableStateOf(false) }
     var tapped by rememberSaveable { mutableStateOf<Int?>(null) }
     // Null plays the whole clip; a number loops that scene alone, so its letters are easy to tap.
@@ -101,13 +106,14 @@ fun EditorScreen(model: EditorViewModel) {
     fun pickDestination(ready: ExportUi.ReadyToSave) {
         if (ready.mimeType == "image/gif") saveGif.launch("animation.gif") else saveVideo.launch("animation.mp4")
     }
-    // Open the picker once per finished clip, not again after rotation.
+    fun share(ready: ExportUi.ReadyToSave) = shareClip(context, ready.file, ready.mimeType)
+    // Open the picker or share sheet once per finished clip, not again after rotation.
     var offered by rememberSaveable { mutableStateOf<String?>(null) }
     val ready = export as? ExportUi.ReadyToSave
     LaunchedEffect(ready) {
         if (ready != null && offered != ready.file.path) {
             offered = ready.file.path
-            pickDestination(ready)
+            if (sharing) share(ready) else pickDestination(ready)
         }
     }
 
@@ -125,12 +131,26 @@ fun EditorScreen(model: EditorViewModel) {
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                ExportStatus(export, onCancel = model::cancelExport, onSave = ::pickDestination)
-                Button(
-                    onClick = { exporting = true },
-                    enabled = export != ExportUi.Ad && export !is ExportUi.Rendering,
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text("Export") }
+                ExportStatus(export, onCancel = model::cancelExport, onSave = ::pickDestination, onShare = ::share)
+                val idle = export != ExportUi.Ad && export !is ExportUi.Rendering
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            sharing = true
+                            exporting = true
+                        },
+                        enabled = idle,
+                        modifier = Modifier.weight(1f),
+                    ) { Text("Share") }
+                    Button(
+                        onClick = {
+                            sharing = false
+                            exporting = true
+                        },
+                        enabled = idle,
+                        modifier = Modifier.weight(1f),
+                    ) { Text("Export") }
+                }
             }
         },
     ) { inner ->
@@ -239,6 +259,7 @@ fun EditorScreen(model: EditorViewModel) {
             size = size,
             onFormat = { chosenFormat = it },
             onSize = { chosenSize = it },
+            sharing = sharing,
             onConfirm = {
                 exporting = false
                 model.export(format, size)
