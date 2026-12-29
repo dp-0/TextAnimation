@@ -4,6 +4,7 @@ import com.example.textanimation.config.LIMITS
 import com.example.textanimation.scene.buildSpec
 import com.example.textanimation.scene.shotsOf
 import com.example.textanimation.scene.startsOf
+import com.example.textanimation.scene.turns
 import com.example.textanimation.scene.withTypewriter
 import com.example.textanimation.scene.wordsOf
 import com.example.textanimation.spec.Act
@@ -50,35 +51,45 @@ fun AnimationSpec.withStyle(style: TextStyle): AnimationSpec = copy(style = styl
 fun AnimationSpec.withAct(letterIndex: Int, animationId: String?): AnimationSpec {
     val others = acts.filter { it.letterIndex != letterIndex }
     val changed = (others + listOfNotNull(animationId?.let { Act(letterIndex, it) })).sortedBy { it.letterIndex }
-    val shots = shotsOf(this)
-    val index = shots.indexOfLast { it.offset <= letterIndex }
-    val before = shots[index].spec.acts.size
-    val slotsBefore = before.coerceAtLeast(1)
-    val slotsAfter = (before + changed.size - acts.size).coerceAtLeast(1)
-    // A typewriter's pace follows the text, not the number of letters that move.
     // An animated character is a letter again.
     val kept = if (animationId == null) figures else figures.filter { it.letterIndex != letterIndex }
-    if (typewriter || slotsBefore == slotsAfter) return copy(acts = changed, figures = kept)
+    return retimed(copy(acts = changed, figures = kept), letterIndex)
+}
+
+/** [changed], with the scene holding [letterIndex] resized to its new number of turns. */
+private fun AnimationSpec.retimed(changed: AnimationSpec, letterIndex: Int): AnimationSpec {
+    // A typewriter's pace follows the text, not the number of letters that move.
+    if (typewriter) return changed
+    val shots = shotsOf(this)
+    val index = shots.indexOfLast { it.offset <= letterIndex }
+    val before = shots[index].spec.turns().size
+    val slotsBefore = before.coerceAtLeast(1)
+    val slotsAfter = (before + changed.turns().size - turns().size).coerceAtLeast(1)
+    if (slotsBefore == slotsAfter) return changed
 
     val whole = scenes.ifEmpty { listOf(Scene(wordsOf(text).size, durationMs.toInt())) }
     val resized = whole.mapIndexed { i, scene ->
         if (i == index) scene.copy(weight = scene.weight / slotsBefore * slotsAfter) else scene
     }
     val duration = durationMs * resized.sumOf { it.weight.toLong() } / whole.sumOf { it.weight.toLong() }
-    return copy(
-        acts = changed,
-        figures = kept,
+    return changed.copy(
         durationMs = duration.coerceIn(MIN_CLIP_MS, LIMITS.MAX_CLIP_MS),
         scenes = if (scenes.isEmpty()) scenes else resized,
     )
 }
 
-/** Replaces the character at [letterIndex] with the stick-man doing [move], or restores it when null. */
-fun AnimationSpec.withFigure(letterIndex: Int, move: String?): AnimationSpec {
+/**
+ * Replaces the character at [letterIndex] with the stick-man doing [move], or playing the letter animation
+ * [animation] when given. A null [move] restores the character.
+ */
+fun AnimationSpec.withFigure(letterIndex: Int, move: String?, animation: String? = null): AnimationSpec {
     val others = figures.filter { it.letterIndex != letterIndex }
-    if (move == null) return copy(figures = others)
-    return withAct(letterIndex, null)
-        .copy(figures = (others + Figure(letterIndex, move)).sortedBy { it.letterIndex })
+    val figure = move?.let { Figure(letterIndex, it, animation) }
+    val changed = copy(
+        acts = if (figure == null) acts else acts.filter { it.letterIndex != letterIndex },
+        figures = (others + listOfNotNull(figure)).sortedBy { it.letterIndex },
+    )
+    return retimed(changed, letterIndex)
 }
 
 /** New words in the same look. A word left where it was keeps what its letters do. */

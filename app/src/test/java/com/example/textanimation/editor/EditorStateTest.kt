@@ -2,6 +2,7 @@ package com.example.textanimation.editor
 
 import com.example.textanimation.scene.buildSpec
 import com.example.textanimation.scene.shotsOf
+import com.example.textanimation.scene.turns
 import com.example.textanimation.scene.withTypewriter
 import com.example.textanimation.spec.Figure
 import com.example.textanimation.spec.MAX_STICKERS
@@ -103,5 +104,18 @@ class EditorStateTest {
     @Test fun figuresFollowTheirSentencePart() {
         val spec = buildSpec("Hi. Bye")!!.withFigure(4, "run")
         assertEquals(listOf(emptyList(), listOf(Figure(0, "run"))), shotsOf(spec).map { it.spec.figures })
+    }
+
+    @Test fun aStickManAnimationTakesALettersTurn() {
+        // "Hi you" moves one letter of each word, 3 seconds each.
+        val at = spec.acts.first().letterIndex
+        val still = spec.withFigure(at, "wave")
+        assertEquals(3000, still.durationMs)
+        val spinning = still.withFigure(at, "wave", "spin")
+        assertEquals(listOf(Figure(at, "wave", "spin")), spinning.figures)
+        assertEquals(listOf("spin", spec.acts[1].animationId), spinning.turns().map { it.animationId })
+        assertEquals(6000, spinning.durationMs)
+        assertEquals(spinning.figures, spinning.withText("Hi there")!!.figures)
+        assertEquals(emptyList<String>(), validateSpec(spinning))
     }
 }

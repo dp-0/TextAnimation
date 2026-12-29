@@ -41,6 +41,7 @@ fun validateSpec(spec: AnimationSpec): List<String> {
         check(sticker.x in 0.0..1.0, "$path.x", "must be 0..1")
         check(sticker.y in 0.0..1.0, "$path.y", "must be 0..1")
         check(sticker.move in moves, "$path.move", "is not a known move")
+        check(sticker.animation == null || Animation.of(sticker.animation) != null, "$path.animation", "is not in the library")
     }
 
     spec.figures.forEachIndexed { i, figure ->
@@ -48,6 +49,7 @@ fun validateSpec(spec: AnimationSpec): List<String> {
         check(spec.text.getOrElse(figure.letterIndex) { ' ' } != ' ', "$path.letterIndex", "must point at a character")
         check(i == 0 || figure.letterIndex > spec.figures[i - 1].letterIndex, "$path.letterIndex", "must rise")
         check(figure.move in moves, "$path.move", "is not a known move")
+        check(figure.animation == null || Animation.of(figure.animation) != null, "$path.animation", "is not in the library")
     }
 
     spec.acts.forEachIndexed { i, act ->

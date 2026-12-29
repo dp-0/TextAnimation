@@ -57,4 +57,11 @@ class SpecValidatorTest {
     @Test fun zoom() = rejects("style.zoom", style(TextStyle(zoom = 3.0)))
     @Test fun size() = rejects("style.sizeFraction", style(TextStyle(sizeFraction = 0.6)))
     @Test fun position() = rejects("style.positionX", style(TextStyle(positionX = 2.0)))
+
+    @Test fun stickManAnimationsMustBeInTheLibrary() {
+        val wave = StickMove.WAVE.id
+        assertEquals(emptyList<String>(), validateSpec(stickers(man.copy(animation = "spin"))))
+        rejects("stickers[0].animation", stickers(man.copy(animation = "melt")))
+        rejects("figures[0].animation", valid.copy(acts = emptyList(), figures = listOf(Figure(0, wave, "melt"))))
+    }
 }

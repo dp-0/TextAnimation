@@ -1,5 +1,6 @@
 package com.example.textanimation.scene
 
+import com.example.textanimation.spec.Act
 import com.example.textanimation.spec.AnimationSpec
 
 private const val SENTENCE_BREAKS = ".,!?;:"
@@ -15,6 +16,13 @@ fun partsOf(text: String): List<List<String>> = text.split('\n').flatMap { line 
         if (part != null && part.last().last() !in SENTENCE_BREAKS) part.add(word) else parts.add(mutableListOf(word))
     }
     parts
+}
+
+/** Everything that takes a turn: the moving letters, and the stick-men playing a letter animation. */
+fun AnimationSpec.turns(): List<Act> {
+    val replaced = figures.map { it.letterIndex }.toSet()
+    val men = figures.mapNotNull { figure -> figure.animation?.let { Act(figure.letterIndex, it) } }
+    return (acts.filter { it.letterIndex !in replaced } + men).sortedBy { it.letterIndex }
 }
 
 /** One scene as a spec of its own. [offset] is where its text begins in the whole text. */

@@ -7,10 +7,10 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.example.textanimation.config.LIMITS
 import com.example.textanimation.scene.buildSpec
 import com.example.textanimation.scene.startsOf
+import com.example.textanimation.scene.turns
 import com.example.textanimation.scene.withTypewriter
 import com.example.textanimation.scene.wordsOf
 import com.example.textanimation.spec.AnimationSpec
-import com.example.textanimation.spec.Figure
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
@@ -36,8 +36,8 @@ fun SavedPreset.applyTo(text: String): AnimationSpec {
     }
     val fitted = fresh.copy(acts = acts, stickers = spec.stickers).withStickMenOf(spec).withTypewriter(spec.typewriter)
     if (spec.typewriter) return fitted
-    val pace = spec.durationMs / spec.acts.size.coerceAtLeast(1)
-    return fitted.copy( durationMs = (pace * acts.size.coerceAtLeast(1)).coerceAtMost(LIMITS.MAX_CLIP_MS))
+    val pace = spec.durationMs / spec.turns().size.coerceAtLeast(1)
+    return fitted.copy(durationMs = (pace * fitted.turns().size.coerceAtLeast(1)).coerceAtMost(LIMITS.MAX_CLIP_MS))
 }
 
 /** A word gets a stick-man where the word in its turn of [saved] had one. */
@@ -55,14 +55,14 @@ private fun AnimationSpec.withStickMenOf(saved: AnimationSpec): AnimationSpec {
         val here = starts[i] until starts[i] + word.length
         val animated = result.acts.firstOrNull { it.letterIndex in here }?.letterIndex
         // It takes the word's moving letter, unless the saved word had a moving letter as well.
-        val position = if (saved.acts.any { it.letterIndex in there }) {
+        val position = if (saved.turns().any { it.letterIndex in there && it.letterIndex != figure.letterIndex }) {
             here.firstOrNull { it != animated } ?: here.first
         } else {
             animated ?: here.first
         }
         result = result.copy(
             acts = result.acts.filter { it.letterIndex != position },
-            figures = result.figures + Figure(position, figure.move),
+            figures = result.figures + figure.copy(letterIndex = position),
         )
     }
     return result

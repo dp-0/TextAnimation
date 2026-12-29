@@ -71,4 +71,10 @@ class SavedPresetsTest {
         assertEquals(10, recents.size)
         assertEquals("t10", recents.first().text)
     }
+
+    @Test fun templateKeepsAStickMansAnimation() {
+        val applied = SavedPreset("x", buildSpec("Nepal")!!.withFigure(0, "run", "spin")).applyTo("my cat")
+        assertEquals(listOf("spin", "spin"), applied.figures.map { it.animation })
+        assertEquals(emptyList<String>(), validateSpec(applied))
+    }
 }
