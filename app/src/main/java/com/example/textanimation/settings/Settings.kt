@@ -8,6 +8,9 @@ enum class ExportFormat { GIF, MP4 }
 
 enum class ClipSize(val width: Int, val height: Int) { SQUARE(720, 720), PORTRAIT(720, 1280), LANDSCAPE(1280, 720) }
 
+/** Where exports go when the user has not chosen a folder: a TextAnimation folder in the phone's Movies. */
+const val DEFAULT_EXPORT_FOLDER = "Movies/TextAnimation"
+
 data class AppSettings(
     val aiEnabled: Boolean = false,
     val protocol: Protocol = Protocol.ANTHROPIC,
@@ -18,6 +21,8 @@ data class AppSettings(
     val typewriter: Boolean = true,
     val defaultFormat: ExportFormat = ExportFormat.MP4,
     val defaultSize: ClipSize = ClipSize.SQUARE,
+    /** A folder the user chose, as a tree URI. Null means the default [DEFAULT_EXPORT_FOLDER]. */
+    val exportFolder: String? = null,
 ) {
     override fun toString() = "AppSettings(aiEnabled=$aiEnabled, protocol=$protocol)"
 }

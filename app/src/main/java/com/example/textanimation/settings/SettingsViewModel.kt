@@ -40,6 +40,11 @@ class SettingsViewModel(
         _state.value = SettingsState(draft = draft)
     }
 
+    /** [folder] is a folder the user picked, or null for the default. Kept with the draft until Save. */
+    fun setExportFolder(folder: String?) {
+        _state.update { it.copy(draft = it.draft?.copy(exportFolder = folder)) }
+    }
+
     fun save() {
         val draft = _state.value.draft ?: return
         val errors = validateSettings(draft, debug)

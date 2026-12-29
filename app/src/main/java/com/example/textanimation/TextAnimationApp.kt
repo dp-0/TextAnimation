@@ -12,7 +12,7 @@ import com.example.textanimation.ai.HttpAiClient
 import com.example.textanimation.analysis.SuggestionService
 import com.example.textanimation.editor.Library
 import com.example.textanimation.export.ClipExporter
-import com.example.textanimation.export.DocumentSaver
+import com.example.textanimation.export.FolderSaver
 import com.example.textanimation.export.GifWriter
 import com.example.textanimation.export.Mp4Writer
 import com.example.textanimation.settings.ExportFormat
@@ -34,7 +34,7 @@ class TextAnimationApp : Application() {
     val library by lazy { Library(libraryStore) }
     val ai by lazy { HttpAiClient(OkHttpClient(), BuildConfig.DEBUG) }
     val suggestions by lazy { SuggestionService(ai) }
-    val saver by lazy { DocumentSaver(this) }
+    val saver by lazy { FolderSaver(this) }
 
     val exporter by lazy {
         ClipExporter(File(cacheDir, "clips")) { format, spec, size, file ->

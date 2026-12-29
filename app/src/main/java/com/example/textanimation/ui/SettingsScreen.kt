@@ -1,6 +1,11 @@
 package com.example.textanimation.ui
 
+import android.content.Intent
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,6 +37,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.textanimation.ai.Protocol
 import com.example.textanimation.settings.ClipSize
+import com.example.textanimation.settings.DEFAULT_EXPORT_FOLDER
 import com.example.textanimation.settings.ExportFormat
 import com.example.textanimation.settings.SettingsViewModel
 
@@ -44,6 +50,17 @@ private fun Protocol.title() = if (this == Protocol.ANTHROPIC) "Anthropic Messag
 @Composable
 fun SettingsScreen(model: SettingsViewModel) {
     val state by model.state.collectAsState()
+    val context = LocalContext.current
+    // Keeps the permission to write into the folder after the app restarts.
+    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            context.contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+            model.setExportFolder(uri.toString())
+        }
+    }
     var showLibrary by rememberSaveable { mutableStateOf(false) }
     if (showLibrary) {
         BackHandler { showLibrary = false }
@@ -97,6 +114,18 @@ fun SettingsScreen(model: SettingsViewModel) {
                 }
                 Choices("Shape", ClipSize.entries, draft.defaultSize, { it.title() }, { it.detail() }) {
                     model.update(draft.copy(defaultSize = it))
+                }
+            }
+            Section("Export folder") {
+                Text(
+                    if (draft.exportFolder == null) "Saved to $DEFAULT_EXPORT_FOLDER"
+                    else "Saved to the folder you chose",
+                )
+                OutlinedButton(onClick = { pickFolder.launch(null) }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Choose folder")
+                }
+                if (draft.exportFolder != null) {
+                    TextButton(onClick = { model.setExportFolder(null) }) { Text("Use $DEFAULT_EXPORT_FOLDER") }
                 }
             }
             Text(PRIVACY_NOTE, style = MaterialTheme.typography.bodySmall)

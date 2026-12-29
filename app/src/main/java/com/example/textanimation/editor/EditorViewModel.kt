@@ -188,15 +188,15 @@ class EditorViewModel(
         setExport(ExportUi.Error(CANCELLED_MESSAGE))
     }
 
-    /** [destination] is null when the user closed the picker; the clip stays ready. */
-    fun save(destination: String?) {
+    /** Writes the ready clip to the export folder from Settings. The clip stays ready if that fails. */
+    fun save() {
         val ready = _export.value as? ExportUi.ReadyToSave ?: return
-        if (destination == null) return
         viewModelScope.launch {
-            if (saver.save(ready.file, destination)) {
+            val folder = settings.first().exportFolder
+            if (saver.save(ready.file, ready.mimeType, folder)) {
                 setExport(ExportUi.Saved)
             } else {
-                _message.value = "Could not save the file. Try another location."
+                _message.value = "Could not save the file. Check the export folder in Settings."
             }
         }
     }

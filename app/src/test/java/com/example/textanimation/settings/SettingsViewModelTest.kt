@@ -19,6 +19,7 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -69,6 +70,22 @@ class SettingsViewModelTest {
         model.save()
         withTimeout(5000) { model.state.first { it.status == "Saved" } }
         assertEquals(good, repository.settings.first())
+    }
+    @Test fun chosenExportFolderIsSaved() = runBlocking {
+        val model = model()
+        model.update(good)
+        model.setExportFolder("content://tree/chosen")
+        model.save()
+        withTimeout(5000) { model.state.first { it.status == "Saved" } }
+        assertEquals("content://tree/chosen", repository.settings.first().exportFolder)
+    }
+    @Test fun defaultExportFolderIsUsedAfterReset() = runBlocking {
+        val model = model()
+        model.update(good.copy(exportFolder = "content://tree/chosen"))
+        model.setExportFolder(null)
+        model.save()
+        withTimeout(5000) { model.state.first { it.status == "Saved" } }
+        assertNull(repository.settings.first().exportFolder)
     }
     @Test fun everyReasonReadsDifferently() =
         assertEquals(Reason.entries.size, Reason.entries.map { it.message() }.toSet().size)

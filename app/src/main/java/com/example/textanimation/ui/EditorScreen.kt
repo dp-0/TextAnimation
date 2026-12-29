@@ -1,8 +1,6 @@
 package com.example.textanimation.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -107,23 +105,14 @@ fun EditorScreen(model: EditorViewModel) {
     val shots = shotsOf(spec)
     val shot = chosenScene?.let { shots.getOrNull(it) }
 
-    val saveVideo = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("video/mp4")) {
-        model.save(it?.toString())
-    }
-    val saveGif = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/gif")) {
-        model.save(it?.toString())
-    }
-    fun pickDestination(ready: ExportUi.ReadyToSave) {
-        if (ready.mimeType == "image/gif") saveGif.launch("animation.gif") else saveVideo.launch("animation.mp4")
-    }
     fun share(ready: ExportUi.ReadyToSave) = shareClip(context, ready.file, ready.mimeType)
-    // Open the picker or share sheet once per finished clip, not again after rotation.
+    // Save or share once per finished clip, not again after rotation.
     var offered by rememberSaveable { mutableStateOf<String?>(null) }
     val ready = export as? ExportUi.ReadyToSave
     LaunchedEffect(ready) {
         if (ready != null && offered != ready.file.path) {
             offered = ready.file.path
-            if (sharing) share(ready) else pickDestination(ready)
+            if (sharing) share(ready) else model.save()
         }
     }
 
@@ -141,7 +130,7 @@ fun EditorScreen(model: EditorViewModel) {
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                ExportStatus(export, onCancel = model::cancelExport, onSave = ::pickDestination, onShare = ::share)
+                ExportStatus(export, onCancel = model::cancelExport, onSave = { model.save() }, onShare = ::share)
                 val idle = export != ExportUi.Ad && export !is ExportUi.Rendering
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(

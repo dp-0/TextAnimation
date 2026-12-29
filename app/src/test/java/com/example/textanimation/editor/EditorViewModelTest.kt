@@ -57,6 +57,8 @@ class EditorViewModelTest {
     private var saveWorks = true
     private val handle = SavedStateHandle()
     private var files = 0
+    private var chosenFolder: String? = null
+    private val savedInto = mutableListOf<String?>()
 
     private fun model(state: SavedStateHandle = handle): EditorViewModel {
         val ai = object : AiClient {
@@ -76,9 +78,12 @@ class EditorViewModelTest {
                 override fun close() {}
             }
         }
-        val settings = AppSettings(aiEnabled = true, baseUrl = "https://x", model = "m", apiKey = "k")
+        val settings = AppSettings(
+            aiEnabled = true, baseUrl = "https://x", model = "m", apiKey = "k", exportFolder = chosenFolder,
+        )
         val saver = object : FileSaver {
-            override suspend fun save(file: File, destination: String) = saveWorks
+            override suspend fun save(file: File, mimeType: String, folder: String?) =
+                saveWorks.also { savedInto += folder }
         }
         return EditorViewModel(
             SuggestionService(ai), flowOf(settings), Library(store),
@@ -143,9 +148,23 @@ class EditorViewModelTest {
         saveWorks = false
         val model = opened()
         model.finishExport()
-        model.save("content://x")
+        model.save()
         assertTrue(model.export.value is ExportUi.ReadyToSave)
         assertTrue(model.message.value != null)
+    }
+    @Test fun savesIntoTheChosenFolderWithoutAsking() {
+        chosenFolder = "content://tree/chosen"
+        val model = opened()
+        model.finishExport()
+        model.save()
+        assertEquals(listOf<String?>("content://tree/chosen"), savedInto)
+        assertTrue(model.export.value is ExportUi.Saved)
+    }
+    @Test fun savesToTheDefaultFolderWhenNoneChosen() {
+        val model = opened()
+        model.finishExport()
+        model.save()
+        assertEquals(listOf<String?>(null), savedInto)
     }
     @Test fun stateSurvivesRecreation() {
         val model = opened()

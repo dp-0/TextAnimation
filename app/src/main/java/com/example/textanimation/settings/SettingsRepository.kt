@@ -16,6 +16,7 @@ private val MODEL = stringPreferencesKey("model")
 private val FORMAT = stringPreferencesKey("default_format")
 private val SIZE = stringPreferencesKey("default_size")
 private val TYPEWRITER = booleanPreferencesKey("typewriter")
+private val EXPORT_FOLDER = stringPreferencesKey("export_folder")
 
 private inline fun <reified T : Enum<T>> named(name: String?, fallback: T): T =
     enumValues<T>().firstOrNull { it.name == name } ?: fallback
@@ -33,6 +34,7 @@ class SettingsRepository(private val store: DataStore<Preferences>, private val 
             typewriter = it[TYPEWRITER] ?: true,
             defaultFormat = named(it[FORMAT], defaults.defaultFormat),
             defaultSize = named(it[SIZE], defaults.defaultSize),
+            exportFolder = it[EXPORT_FOLDER]?.takeIf { folder -> folder.isNotBlank() },
         )
     }
 
@@ -47,6 +49,8 @@ class SettingsRepository(private val store: DataStore<Preferences>, private val 
             it[MODEL] = s.model.trim()
             it[FORMAT] = s.defaultFormat.name
             it[SIZE] = s.defaultSize.name
+            val folder = s.exportFolder
+            if (folder.isNullOrBlank()) it.remove(EXPORT_FOLDER) else it[EXPORT_FOLDER] = folder
         }
     }
 }
