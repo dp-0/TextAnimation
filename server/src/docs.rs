@@ -71,6 +71,26 @@ pub fn openapi() -> Value {
                     "type": "object",
                     "properties": { "error": { "type": "string" } }
                 },
+                "Background": {
+                    "type": "object",
+                    "description": "What is behind the text. Omit for the style colour.",
+                    "required": ["type"],
+                    "properties": {
+                        "type": { "type": "string", "enum": ["color", "none", "image", "video"] },
+                        "value": { "type": "string", "description": "#RRGGBB, for type color." },
+                        "id": { "type": "string", "format": "uuid", "description": "Upload id, for type image or video." }
+                    }
+                },
+                "Segment": {
+                    "type": "object",
+                    "required": ["fromMs", "toMs", "text"],
+                    "properties": {
+                        "fromMs": { "type": "integer", "minimum": 0 },
+                        "toMs": { "type": "integer", "minimum": 1 },
+                        "text": { "type": "string" },
+                        "acts": { "type": "array", "items": { "$ref": "#/components/schemas/Act" } }
+                    }
+                },
                 "Act": {
                     "type": "object",
                     "required": ["letterIndex"],
@@ -113,18 +133,20 @@ pub fn openapi() -> Value {
                 },
                 "Spec": {
                     "type": "object",
-                    "required": ["text", "durationMs"],
+                    "required": [],
                     "properties": {
                         "text": { "type": "string" },
                         "acts": { "type": "array", "items": { "$ref": "#/components/schemas/Act" } },
-                        "durationMs": { "type": "integer", "minimum": 1, "maximum": 100000 },
+                        "durationMs": { "type": "integer", "minimum": 0, "maximum": 100000, "description": "Clip length. Optional with a video background or a timeline." },
+                        "background": { "$ref": "#/components/schemas/Background" },
+                        "timeline": { "type": "array", "items": { "$ref": "#/components/schemas/Segment" } },
                         "style": text_style,
                         "scenes": { "type": "array", "items": { "$ref": "#/components/schemas/Scene" }, "description": "Empty means one shot. Words of all scenes must add up to the words in text." },
                         "typewriter": { "type": "boolean", "default": false },
                         "stickers": { "type": "array", "maxItems": 5, "items": { "$ref": "#/components/schemas/Sticker" } },
                         "figures": { "type": "array", "items": { "$ref": "#/components/schemas/Figure" } },
                         "size": { "type": "string", "enum": ["square", "portrait", "landscape"], "default": "square", "description": "square 720x720, portrait 720x1280, landscape 1280x720." },
-                        "format": { "type": "string", "enum": ["mp4", "gif"], "default": "mp4" }
+                        "format": { "type": "string", "enum": ["mp4", "gif", "webm"], "default": "mp4" }
                     }
                 },
                 "Job": {
@@ -132,13 +154,25 @@ pub fn openapi() -> Value {
                     "properties": {
                         "id": { "type": "string", "format": "uuid" },
                         "status": { "type": "string", "enum": ["queued", "running", "done", "failed"] },
-                        "format": { "type": "string", "enum": ["mp4", "gif"] },
+                        "format": { "type": "string", "enum": ["mp4", "gif", "webm"] },
                         "error": { "type": "string", "nullable": true }
                     }
                 }
             }
         },
         "paths": {
+            "/uploads": {
+                "post": secured(json!({
+                    "summary": "Upload a background picture or video (multipart form, field file)",
+                    "requestBody": { "required": true, "content": { "multipart/form-data": { "schema": { "type": "object", "properties": { "file": { "type": "string", "format": "binary" } } } } } },
+                    "responses": {
+                        "201": { "description": "Stored. Use the id as background.id.", "content": { "application/json": { "schema": { "type": "object", "properties": { "id": { "type": "string" }, "kind": { "type": "string", "enum": ["image", "video"] } } } } } },
+                        "400": error_response("No file in the form"),
+                        "413": error_response("The file is too large"),
+                        "415": error_response("The file is not a PNG, JPEG, WebP, MP4 or WebM")
+                    }
+                }))
+            },
             "/catalogue": {
                 "get": secured(json!({
                     "summary": "Everything a client needs: every animation (with index, id and description), characters, stick-man moves and how to use them",
@@ -175,7 +209,7 @@ pub fn openapi() -> Value {
                         { "name": "result", "in": "query", "required": false, "schema": { "type": "string", "enum": ["content", "url"], "default": "content" }, "description": "url returns JSON {\"url\": ...} with a public link instead of the file." }
                     ],
                     "responses": {
-                        "200": { "description": "The video file, or JSON {url} when result=url.", "content": { "video/mp4": { "schema": { "type": "string", "format": "binary" } }, "image/gif": { "schema": { "type": "string", "format": "binary" } } } },
+                        "200": { "description": "The video file, or JSON {url} when result=url.", "content": { "video/mp4": { "schema": { "type": "string", "format": "binary" } }, "image/gif": { "schema": { "type": "string", "format": "binary" } }, "video/webm": { "schema": { "type": "string", "format": "binary" } } } },
                         "404": error_response("No such job"),
                         "406": error_response("The Accept header does not allow this job's file type"),
                         "409": error_response("The video is not ready yet")
@@ -184,4 +218,80 @@ pub fn openapi() -> Value {
             }
         }
     })
+}
+
+/// A plain-text guide for language models, served at /llms.txt. It needs no key.
+pub fn llms_txt() -> &'static str {
+    r##"# Text Animation API
+
+Turns text into an animated video: MP4, GIF or WebM. Text can be drawn on a solid colour, a transparent
+background (WebM with alpha, for overlays), your own picture, or your own video. Video output can be timed
+by second with a timeline.
+
+## How to use it
+1. GET /catalogue (send header X-API-Key). It lists every animation with its index, id and description,
+   every character the server can draw, the stick-man moves and the style fields. Read "usage" first.
+2. Choose an animation for each character you want to move. Every animation works on every character.
+   Refer to an animation by animationIndex (its index) or animationId (its id).
+3. POST /jobs with a spec (below). It returns {"id", "status": "queued"} at once.
+4. GET /jobs/{id} until status is "done" (or "failed", with an error message).
+5. GET /jobs/{id}/video for the file. Add ?result=url to get {"url": ...}, a public link with no key.
+   Asking for the file with Accept: video/webm (or video/mp4, image/gif) is optional; a mismatch gives 406.
+
+## Authentication
+Every endpoint except /llms.txt and the public file link needs the header X-API-Key: <key>.
+
+## Spec
+- text: the words to draw. Spaces separate words; each word is joined by one space. Characters the server
+  cannot draw are refused (see catalogue characters). No length limit.
+- acts: [{"letterIndex": n, "animationIndex": i}] or [{"letterIndex": n, "animationId": "jump"}].
+  letterIndex counts from 0 over the joined text, spaces included.
+- durationMs: clip length in milliseconds, 1 to 100000. Optional with a video background (the video's length
+  is used) and with a timeline (the last entry's end is used).
+- style: sizeFraction (0.01 to 1), color and background ("#RRGGBB"), positionX and positionY (0 to 1), zoom (0.3 to 2.5).
+- background (optional; without it the style background colour is used):
+  - {"type": "color", "value": "#FAFAFA"}
+  - {"type": "none"}: transparent. Needs format "webm". Use this for an overlay.
+  - {"type": "image", "id": "<upload id>"}: a picture from POST /uploads, scaled to cover the frame.
+  - {"type": "video", "id": "<upload id>"}: a video from POST /uploads. Its length and size are used. Max 100 seconds.
+- timeline (optional): [{"fromMs": 0, "toMs": 2000, "text": "...", "acts": [...]}]. Each entry shows its text
+  only between fromMs and toMs. Entries must not overlap, and must end within durationMs.
+- stickers (up to 5) and figures: stick-man figures. See the catalogue for stickManMoves.
+- size: "square" (720x720), "portrait" (720x1280) or "landscape" (1280x720). Ignored for a video background.
+- format: "mp4" (default), "gif" or "webm". A transparent background needs "webm". GIF cannot be transparent.
+
+## Overlay notes
+A WebM made with background none keeps its alpha channel. Players and browsers that support VP9 alpha show it
+transparent. Tools that decode with the default VP9 decoder may drop the alpha: with ffmpeg, add -c:v libvpx-vp9 before -i.
+
+## Uploads
+POST /uploads as multipart/form-data with the file in a form field. Pictures: PNG, JPEG or WebP, up to 10 MB.
+Videos: MP4 or WebM, up to 100 MB. Returns {"id", "kind"}. Uploads are deleted after 24 hours.
+
+## Example: text overlay on a transparent background
+{
+  "text": "I love Nepal",
+  "acts": [{"letterIndex": 0, "animationIndex": 19}, {"letterIndex": 7, "animationIndex": 12}],
+  "durationMs": 6000,
+  "background": {"type": "none"},
+  "format": "webm"
+}
+
+## Example: timed text over an uploaded video
+{
+  "text": "",
+  "durationMs": 0,
+  "timeline": [
+    {"fromMs": 0, "toMs": 2000, "text": "I love Nepal", "acts": [{"letterIndex": 0, "animationIndex": 19}]},
+    {"fromMs": 2000, "toMs": 4000, "text": "Thank you", "acts": []}
+  ],
+  "background": {"type": "video", "id": "<upload id>"},
+  "format": "mp4"
+}
+
+## Errors
+Errors are JSON {"error": "..."}. 400 means the spec breaks a rule (the message says which), 401 means the key
+is missing or wrong, 404 means no such job or file, 406 means the Accept header does not allow the file, 409
+means the video is not ready, 413 or 415 mean the upload is too large or the wrong type.
+"##
 }

@@ -6,7 +6,11 @@ use std::path::PathBuf;
 #[derive(Clone)]
 pub struct Store {
     dir: PathBuf,
+    uploads: PathBuf,
 }
+
+/// Files older than this are deleted.
+pub const KEEP_FOR: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Job {
@@ -19,12 +23,41 @@ pub struct Job {
 }
 
 impl Store {
-    pub fn new(dir: PathBuf) -> std::io::Result<Self> {
+    /// `data_dir` holds `jobs/` and `uploads/`.
+    pub fn new(data_dir: PathBuf) -> std::io::Result<Self> {
+        let dir = data_dir.join("jobs");
+        let uploads = data_dir.join("uploads");
         std::fs::create_dir_all(&dir)?;
-        Ok(Store { dir })
+        std::fs::create_dir_all(&uploads)?;
+        Ok(Store { dir, uploads })
     }
 
-    /// Only a UUID is a valid job id, so an id can never point outside the folder.
+    pub fn uploads_dir(&self) -> &PathBuf {
+        &self.uploads
+    }
+
+    /// Deletes jobs and uploads older than KEEP_FOR.
+    pub fn sweep(&self) {
+        for dir in [&self.dir, &self.uploads] {
+            let Ok(entries) = std::fs::read_dir(dir) else {
+                continue;
+            };
+            for entry in entries.flatten() {
+                let old = entry
+                    .metadata()
+                    .and_then(|m| m.modified())
+                    .ok()
+                    .and_then(|t| t.elapsed().ok())
+                    .map(|age| age > KEEP_FOR)
+                    .unwrap_or(false);
+                if old {
+                    let _ = std::fs::remove_file(entry.path());
+                }
+            }
+        }
+    }
+
+/// Only a UUID is a valid job id, so an id can never point outside the folder.
     fn valid_id(id: &str) -> bool {
         uuid::Uuid::parse_str(id).is_ok()
     }
@@ -38,8 +71,7 @@ impl Store {
     }
 
     pub fn video_path(&self, id: &str, format: &str) -> PathBuf {
-        let extension = if format == "gif" { "gif" } else { "mp4" };
-        self.dir.join(format!("{id}.{extension}"))
+        self.dir.join(format!("{id}.{}", extension(format)))
     }
 
     /// Saves the spec and a queued job record; returns the new id.
@@ -81,7 +113,14 @@ pub async fn run(store: &Store, id: &str) {
     let _ = store.save(&job);
 
     let result = match store.spec(id) {
-        Some(spec) => crate::render::render(spec, store.video_path(id, &job.format)).await,
+        Some(spec) => {
+            let uploads = store.uploads_dir().clone();
+            let behind = crate::render::Behind::from_spec(&spec, |upload| find_upload(&uploads, upload));
+            match behind {
+                Ok(behind) => crate::render::render(spec, store.video_path(id, &job.format), behind).await,
+                Err(message) => Err(message),
+            }
+        }
         None => Err("the saved spec is missing".to_string()),
     };
     match result {
@@ -92,4 +131,25 @@ pub async fn run(store: &Store, id: &str) {
         }
     }
     let _ = store.save(&job);
+}
+
+/// The file of an upload by its id, whatever its extension is.
+pub fn find_upload(dir: &PathBuf, id: &str) -> Option<PathBuf> {
+    if uuid::Uuid::parse_str(id).is_err() {
+        return None;
+    }
+    std::fs::read_dir(dir)
+        .ok()?
+        .flatten()
+        .map(|entry| entry.path())
+        .find(|path| path.file_stem().and_then(|s| s.to_str()) == Some(id))
+}
+
+/// The file extension for a format.
+pub fn extension(format: &str) -> &'static str {
+    match format {
+        "gif" => "gif",
+        "webm" => "webm",
+        _ => "mp4",
+    }
 }

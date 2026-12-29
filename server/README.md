@@ -18,7 +18,9 @@ Every request needs the header `X-API-Key: <your key>`.
 | GET | `/catalogue` | Every animation (index, id, description), character, stick-man move and style field, plus `usage` rules for building acts. |
 | POST | `/jobs` | Body is a spec (see below). Returns `202` with `{"id", "status": "queued"}`. |
 | GET | `/jobs/{id}` | `{"id", "status": "queued \| running \| done \| failed", "format", "error"}`. |
-| GET | `/jobs/{id}/video` | The MP4 or GIF once the job is `done`. `409` before that. |
+| POST | `/uploads` | Upload a background picture (PNG, JPEG, WebP) or video (MP4, WebM). Returns an id. |
+| GET | `/jobs/{id}/video` | The MP4, GIF or WebM once the job is `done`. `409` before that. `?result=url` gives a public link. |
+| GET | `/llms.txt` | A plain-text guide for language models. No key needed. |
 
 ### Spec
 
@@ -41,8 +43,10 @@ Every request needs the header `X-API-Key: <your key>`.
 - `letterIndex` counts characters in the joined text (words separated by one space).
 - `size`: `square` (720x720), `portrait` (720x1280) or `landscape` (1280x720).
 - `format`: `mp4` or `gif`.
-- Limits: `durationMs` up to 100000 (100 seconds), 15 frames per second, up to 5 stickers. The text has no length limit.
-- Not supported yet: background pictures (`style.backgroundImage` is refused).
+- Limits: `durationMs` up to 100000 (100 seconds); uploaded videos up to 100 seconds, pictures 10 MB, videos 100 MB, 15 frames per second, up to 5 stickers. The text has no length limit.
+- `background`: `{"type": "color", "value": "#FAFAFA"}`, `{"type": "none"}` (transparent, WebM only), `{"type": "image", "id"}` or `{"type": "video", "id"}`. Upload pictures and videos with `POST /uploads`. Uploads and jobs are deleted after 24 hours.
+- `timeline`: a list of `{fromMs, toMs, text, acts}` entries shown during their time range.
+- `format`: `mp4`, `gif` or `webm`. A transparent background needs `webm`.
 
 ## Layout
 

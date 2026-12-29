@@ -190,7 +190,7 @@ fn shot_frame(spec: &Spec, time: i64, width: u32, height: u32) -> SceneFrame {
     let moving: Vec<Moving> = moving_turns
         .iter()
         .filter_map(|(act, progress)| {
-            let animation = Animation::of(&act.animation_id)?;
+            let animation = Animation::of(act.animation_id.as_deref().unwrap_or(""))?;
             let w = text.starts.iter().rposition(|&s| s <= act.letter_index).unwrap_or(0);
             let index = act.letter_index - text.starts[w];
             let star = &text.words[w];

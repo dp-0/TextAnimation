@@ -135,7 +135,7 @@ pub fn build_spec(text: &str, style: Style, choice: usize) -> Option<Spec> {
         .enumerate()
         .map(|(i, word)| {
             let (letter, animation) = auto_act(word, choice);
-            Act { letter_index: starts[i] + letter, animation_id: animation.id().to_string() }
+            Act { letter_index: starts[i] + letter, animation_id: Some(animation.id().to_string()) }
         })
         .collect();
     let parts = parts_of(text);
@@ -153,6 +153,8 @@ pub fn build_spec(text: &str, style: Style, choice: usize) -> Option<Spec> {
         typewriter: false,
         stickers: Vec::new(),
         figures: Vec::new(),
+        timeline: Vec::new(),
+        background: None,
         size: None,
         format: None,
     };
@@ -261,7 +263,7 @@ pub fn turns(spec: &Spec) -> Vec<Act> {
         .cloned()
         .collect();
     acts.extend(spec.figures.iter().filter_map(|f| {
-        f.animation.as_ref().map(|animation| Act { letter_index: f.letter_index, animation_id: animation.clone() })
+        f.animation.as_ref().map(|animation| Act { letter_index: f.letter_index, animation_id: Some(animation.clone()) })
     }));
     acts.sort_by_key(|a| a.letter_index);
     acts
