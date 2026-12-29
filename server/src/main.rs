@@ -8,19 +8,123 @@ mod uploads;
 use axum::{
     Json, Router,
     extract::{DefaultBodyLimit, Multipart, Path, Query, State},
-    http::{HeaderMap, StatusCode},
+    http::{HeaderMap, HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
     routing::{get, post},
 };
+use flate2::{Compression, write::GzEncoder};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::{path::PathBuf, sync::Arc};
+use std::{io::Write, path::PathBuf, sync::Arc};
 use tokio::sync::mpsc;
+
+#[derive(Clone)]
+struct StaticBody {
+    plain: Vec<u8>,
+    gzipped: Vec<u8>,
+    etag: String,
+    content_type: &'static str,
+    cache_control: &'static str,
+}
+
+impl StaticBody {
+    fn new(plain: Vec<u8>, content_type: &'static str, cache_control: &'static str) -> Self {
+        let mut encoder = GzEncoder::new(Vec::new(), Compression::best());
+        let gzipped = if encoder.write_all(&plain).is_ok() {
+            encoder.finish().unwrap_or_else(|_| plain.clone())
+        } else {
+            plain.clone()
+        };
+        let etag = fnv1a_etag(&plain);
+        StaticBody { plain, gzipped, etag, content_type, cache_control }
+    }
+
+    fn json(value: &Value, cache_control: &'static str) -> Self {
+        let plain = serde_json::to_vec(value).expect("valid JSON");
+        Self::new(plain, "application/json", cache_control)
+    }
+
+    fn respond(&self, headers: &HeaderMap) -> Response {
+        if etag_matches(headers, &self.etag) {
+            return (
+                StatusCode::NOT_MODIFIED,
+                [
+                    (header::ETAG, self.etag.as_str()),
+                    (header::CACHE_CONTROL, self.cache_control),
+                    (header::VARY, "accept-encoding"),
+                ],
+            )
+                .into_response();
+        }
+        if accepts_gzip(headers) && self.gzipped.len() < self.plain.len() {
+            (
+                [
+                    (header::CONTENT_TYPE, self.content_type),
+                    (header::CONTENT_ENCODING, "gzip"),
+                    (header::ETAG, self.etag.as_str()),
+                    (header::CACHE_CONTROL, self.cache_control),
+                    (header::VARY, "accept-encoding"),
+                ],
+                self.gzipped.clone(),
+            )
+                .into_response()
+        } else {
+            (
+                [
+                    (header::CONTENT_TYPE, self.content_type),
+                    (header::ETAG, self.etag.as_str()),
+                    (header::CACHE_CONTROL, self.cache_control),
+                    (header::VARY, "accept-encoding"),
+                ],
+                self.plain.clone(),
+            )
+                .into_response()
+        }
+    }
+}
+
+fn fnv1a_etag(bytes: &[u8]) -> String {
+    let mut hash: u64 = 0xcbf29ce484222325;
+    for &b in bytes {
+        hash ^= b as u64;
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    format!("\"{hash:016x}\"")
+}
+
+fn etag_matches(headers: &HeaderMap, etag: &str) -> bool {
+    let Some(value) = headers.get(header::IF_NONE_MATCH).and_then(|v| v.to_str().ok()) else {
+        return false;
+    };
+    value.split(',').any(|part| {
+        let trimmed = part.trim();
+        trimmed == "*" || trimmed == etag || trimmed.strip_prefix("W/") == Some(etag)
+    })
+}
+
+fn accepts_gzip(headers: &HeaderMap) -> bool {
+    headers
+        .get(header::ACCEPT_ENCODING)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|enc| {
+            enc.split(',').any(|item| {
+                let mut parts = item.split(';');
+                let name = parts.next().unwrap_or("").trim();
+                if !name.eq_ignore_ascii_case("gzip") {
+                    return false;
+                }
+                !parts.any(|p| p.trim().eq_ignore_ascii_case("q=0") || p.trim().eq_ignore_ascii_case("q=0.0"))
+            })
+        })
+}
 
 #[derive(Clone)]
 struct AppState {
     api_key: Arc<String>,
-    catalogue: Arc<Value>,
+    docs_page: Arc<StaticBody>,
+    openapi: Arc<StaticBody>,
+    catalogue: Arc<StaticBody>,
+    llms_txt: Arc<StaticBody>,
     store: jobs::Store,
     queue: mpsc::Sender<String>,
     public_base: Arc<String>,
@@ -59,7 +163,18 @@ async fn main() {
 
     let state = AppState {
         api_key: Arc::new(api_key),
-        catalogue: Arc::new(catalogue),
+        docs_page: Arc::new(StaticBody::new(
+            docs::page().as_bytes().to_vec(),
+            "text/html; charset=utf-8",
+            "public, max-age=86400, s-maxage=604800",
+        )),
+        openapi: Arc::new(StaticBody::json(&docs::openapi(), "public, max-age=86400, s-maxage=604800")),
+        catalogue: Arc::new(StaticBody::json(&catalogue, "public, max-age=86400, s-maxage=604800")),
+        llms_txt: Arc::new(StaticBody::new(
+            docs::llms_txt().as_bytes().to_vec(),
+            "text/plain; charset=utf-8",
+            "public, max-age=86400, s-maxage=604800",
+        )),
         store,
         queue,
         public_base: Arc::new(public_base),
@@ -95,19 +210,16 @@ fn unauthorized() -> Response {
     error(StatusCode::UNAUTHORIZED, "missing or wrong X-API-Key header")
 }
 
-async fn get_docs_page() -> Response {
-    axum::response::Html(docs::page()).into_response()
+async fn get_docs_page(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    state.docs_page.respond(&headers)
 }
 
-async fn get_openapi() -> Response {
-    Json(docs::openapi()).into_response()
+async fn get_openapi(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    state.openapi.respond(&headers)
 }
 
 async fn get_catalogue(State(state): State<AppState>, headers: HeaderMap) -> Response {
-    if !authorized(&headers, &state.api_key) {
-        return unauthorized();
-    }
-    Json((*state.catalogue).clone()).into_response()
+    state.catalogue.respond(&headers)
 }
 
 async fn post_job(State(state): State<AppState>, headers: HeaderMap, Json(mut body): Json<Value>) -> Response {
@@ -209,16 +321,34 @@ async fn get_video(
             let url = format!("{}/files/{}.{}", state.public_base, job.id, extension);
             Json(json!({ "url": url })).into_response()
         }
-        "content" => match tokio::fs::read(state.store.video_path(&id, &job.format)).await {
-            Ok(bytes) => ([("content-type", mime_of(&job.format))], bytes).into_response(),
-            Err(_) => error(StatusCode::INTERNAL_SERVER_ERROR, "the video file is missing"),
-        },
+        "content" => {
+            let etag = format!("\"{id}\"");
+            let cache_control = "private, max-age=86400, immutable";
+            if etag_matches(&headers, &etag) {
+                return (
+                    StatusCode::NOT_MODIFIED,
+                    [(header::ETAG, etag.as_str()), (header::CACHE_CONTROL, cache_control)],
+                )
+                    .into_response();
+            }
+            match tokio::fs::read(state.store.video_path(&id, &job.format)).await {
+                Ok(bytes) => {
+                    let mut res = ([(header::CONTENT_TYPE, mime_of(&job.format))], bytes).into_response();
+                    if let Ok(v) = HeaderValue::from_str(&etag) {
+                        res.headers_mut().insert(header::ETAG, v);
+                    }
+                    res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static(cache_control));
+                    res
+                }
+                Err(_) => error(StatusCode::INTERNAL_SERVER_ERROR, "the video file is missing"),
+            }
+        }
         _ => error(StatusCode::BAD_REQUEST, "result must be content or url"),
     }
 }
 
 /// Public file for a finished job. Needs no key: the link is the secret (an unguessable job id).
-async fn get_file(State(state): State<AppState>, Path(name): Path<String>) -> Response {
+async fn get_file(State(state): State<AppState>, headers: HeaderMap, Path(name): Path<String>) -> Response {
     let Some((id, extension)) = name.rsplit_once('.') else {
         return error(StatusCode::NOT_FOUND, "no such file");
     };
@@ -229,14 +359,39 @@ async fn get_file(State(state): State<AppState>, Path(name): Path<String>) -> Re
     if job.status != "done" || extension != expected {
         return error(StatusCode::NOT_FOUND, "no such file");
     }
+    let etag = format!("\"{id}\"");
+    let cache_control = "public, max-age=86400, immutable";
+    if etag_matches(&headers, &etag) {
+        return (
+            StatusCode::NOT_MODIFIED,
+            [(header::ETAG, etag.as_str()), (header::CACHE_CONTROL, cache_control)],
+        )
+            .into_response();
+    }
     match tokio::fs::read(state.store.video_path(id, &job.format)).await {
-        Ok(bytes) => ([("content-type", mime_of(&job.format))], bytes).into_response(),
+        Ok(bytes) => {
+            let mut res = ([(header::CONTENT_TYPE, mime_of(&job.format))], bytes).into_response();
+            if let Ok(v) = HeaderValue::from_str(&etag) {
+                res.headers_mut().insert(header::ETAG, v);
+            }
+            res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static(cache_control));
+            res
+        }
         Err(_) => error(StatusCode::NOT_FOUND, "no such file"),
     }
 }
 
 /// Adds what a client needs to build a spec: each animation's index, and how acts refer to characters.
 fn with_usage(mut catalogue: Value) -> Value {
+    if let Some(characters) = catalogue["characters"].as_array() {
+        let joined: String = characters
+            .iter()
+            .filter_map(|entry| entry.get("char").and_then(Value::as_str))
+            .collect();
+        if !joined.is_empty() {
+            catalogue["characters"] = json!(joined);
+        }
+    }
     if let Some(animations) = catalogue["animations"].as_array_mut() {
         for (index, animation) in animations.iter_mut().enumerate() {
             animation["index"] = json!(index);
@@ -318,6 +473,48 @@ mod tests {
         let mut body = json!({ "text": "Hi", "durationMs": 3000, "acts": [{ "letterIndex": 0, "animationIndex": 99 }] });
         assert!(resolve_animation_indexes(&mut body).is_err());
     }
+
+    #[test]
+    fn with_usage_compacts_characters_to_string() {
+        let raw = json!({
+            "characters": [{"char": "A", "width": 0.7}, {"char": "B", "width": 0.55}],
+            "animations": []
+        });
+        let out = with_usage(raw);
+        assert_eq!(out["characters"], "AB");
+    }
+
+    #[test]
+    fn static_body_supports_gzip_and_etag() {
+        let payload = "hello world ".repeat(50).into_bytes();
+        let body = StaticBody::new(payload.clone(), "text/plain", "public, max-age=86400");
+
+        let plain_res = body.respond(&HeaderMap::new());
+        assert_eq!(plain_res.status(), StatusCode::OK);
+        assert!(plain_res.headers().get(header::CONTENT_ENCODING).is_none());
+
+        let mut gzip_headers = HeaderMap::new();
+        gzip_headers.insert(header::ACCEPT_ENCODING, HeaderValue::from_static("deflate, gzip"));
+        let gzip_res = body.respond(&gzip_headers);
+        assert_eq!(gzip_res.status(), StatusCode::OK);
+        assert_eq!(gzip_res.headers().get(header::CONTENT_ENCODING).unwrap(), "gzip");
+        assert!(body.gzipped.len() < body.plain.len());
+
+        let mut etag_headers = HeaderMap::new();
+        etag_headers.insert(header::IF_NONE_MATCH, HeaderValue::from_str(&body.etag).unwrap());
+        let not_modified = body.respond(&etag_headers);
+        assert_eq!(not_modified.status(), StatusCode::NOT_MODIFIED);
+    }
+
+    #[test]
+    fn public_cache_control_allows_cdn_caching() {
+        let cc = "public, max-age=86400, s-maxage=604800";
+        let body = StaticBody::new(b"{}".to_vec(), "application/json", cc);
+        let res = body.respond(&HeaderMap::new());
+        let header_val = res.headers().get(header::CACHE_CONTROL).unwrap().to_str().unwrap();
+        assert_eq!(header_val, cc);
+        assert!(!header_val.contains("private"));
+    }
 }
 
 /// Checks that an uploaded background exists and fits, and takes a video's length when none was given.
@@ -374,8 +571,8 @@ async fn post_upload(State(state): State<AppState>, headers: HeaderMap, mut mult
     (StatusCode::CREATED, Json(json!({ "id": id, "kind": kind.name() }))).into_response()
 }
 
-async fn get_llms_txt() -> Response {
-    ([("content-type", "text/plain; charset=utf-8")], docs::llms_txt()).into_response()
+async fn get_llms_txt(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    state.llms_txt.respond(&headers)
 }
 
 /// A job body can carry a picture or video inline, base64 in a data URL, so it may be large.

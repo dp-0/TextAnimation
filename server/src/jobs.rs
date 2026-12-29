@@ -19,6 +19,7 @@ pub struct Job {
     pub status: String,
     /// mp4 or gif
     pub format: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
 }
 
@@ -151,5 +152,17 @@ pub fn extension(format: &str) -> &'static str {
         "gif" => "gif",
         "webm" => "webm",
         _ => "mp4",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn job_json_omits_none_error() {
+        let job = Job { id: "id".into(), status: "done".into(), format: "mp4".into(), error: None };
+        let value = serde_json::to_value(&job).unwrap();
+        assert!(value.get("error").is_none());
     }
 }

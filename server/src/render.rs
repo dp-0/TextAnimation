@@ -1,4 +1,4 @@
-//! Draws the frames with tiny-skia and writes the video: MP4 or WebM through the ffmpeg command, GIF with the gif crate.
+//! Draws the frames with tiny-skia and writes the video (MP4, WebM, or GIF) through the ffmpeg command.
 //! The text is drawn as a layer. A transparent background keeps that layer's alpha (WebM only).
 use crate::scene::geom::Pt;
 use crate::scene::layout::{STROKE_WIDTH, scene_frame};
@@ -83,6 +83,7 @@ pub fn probe(path: &Path) -> Result<VideoInfo, String> {
 
 fn render_blocking(spec: &Spec, output: &Path, behind: &Behind) -> Result<(), String> {
     let transparent = matches!(behind, Behind::Transparent);
+    let flat_colour = matches!(behind, Behind::Colour(_));
     let (width, height, duration_ms) = match behind {
         Behind::Video(path) => {
             let info = probe(path)?;
@@ -96,7 +97,7 @@ fn render_blocking(spec: &Spec, output: &Path, behind: &Behind) -> Result<(), St
     let frames = frame_count(duration_ms);
     let format = spec.format.as_deref().unwrap_or("mp4");
     let mut frame_source = FrameSource::new(behind, width, height)?;
-    let mut encoder = Encoder::start(format, output, width, height, transparent)?;
+    let mut encoder = Encoder::start(format, output, width, height, transparent, flat_colour)?;
     for index in 0..frames {
         let time = frame_time(index);
         let mut layer = Pixmap::new(width, height).ok_or("the canvas size is not allowed")?;
@@ -108,7 +109,7 @@ fn render_blocking(spec: &Spec, output: &Path, behind: &Behind) -> Result<(), St
                 canvas.data().to_vec()
             }
         };
-        encoder.write(&pixels, width, height)?;
+        encoder.write(&pixels)?;
     }
     encoder.finish()
 }
@@ -228,29 +229,48 @@ fn draw_scene(spec: &Spec, time: i64, width: u32, height: u32, pixmap: &mut Pixm
     }
 }
 
-/// The video encoder, or the GIF writer. Frames arrive as straight RGBA.
-enum Encoder {
-    Ffmpeg { child: Child },
-    Gif { encoder: gif::Encoder<std::fs::File>, frame_delay: u16 },
+/// The video/GIF encoder through ffmpeg. Frames arrive as straight RGBA.
+struct Encoder {
+    child: Child,
 }
 
 impl Encoder {
-    fn start(format: &str, output: &Path, width: u32, height: u32, transparent: bool) -> Result<Encoder, String> {
-        if format == "gif" {
-            let file = std::fs::File::create(output).map_err(|e| format!("cannot create the gif: {e}"))?;
-            let mut encoder = gif::Encoder::new(file, width as u16, height as u16, &[]).map_err(|e| e.to_string())?;
-            encoder.set_repeat(gif::Repeat::Infinite).map_err(|e| e.to_string())?;
-            return Ok(Encoder::Gif { encoder, frame_delay: (100 / FPS) as u16 });
-        }
+    fn start(
+        format: &str,
+        output: &Path,
+        width: u32,
+        height: u32,
+        transparent: bool,
+        flat_colour: bool,
+    ) -> Result<Encoder, String> {
         let mut command = Command::new("ffmpeg");
         command
             .args(["-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba"])
             .args(["-s", &format!("{width}x{height}"), "-r", &FPS.to_string(), "-i", "-"]);
-        if format == "webm" {
+        if format == "gif" {
+            command.args([
+                "-vf",
+                "split[s0][s1];[s0]palettegen=max_colors=256:stats_mode=diff[p];[s1][p]paletteuse=dither=sierra2_4a:diff_mode=rectangle",
+                "-loop",
+                "0",
+            ]);
+        } else if format == "webm" {
             let pixel_format = if transparent { "yuva420p" } else { "yuv420p" };
-            command.args(["-c:v", "libvpx-vp9", "-b:v", "0", "-crf", "32", "-pix_fmt", pixel_format]);
+            command.args([
+                "-c:v", "libvpx-vp9",
+                "-b:v", "0",
+                "-crf", "32",
+                "-deadline", "good",
+                "-cpu-used", "2",
+                "-row-mt", "1",
+                "-pix_fmt", pixel_format,
+            ]);
         } else {
-            command.args(["-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "+faststart"]);
+            command.args(["-c:v", "libx264", "-preset", "slow", "-crf", "24"]);
+            if flat_colour {
+                command.args(["-tune", "animation"]);
+            }
+            command.args(["-pix_fmt", "yuv420p", "-movflags", "+faststart"]);
         }
         let child = command
             .arg(output)
@@ -259,38 +279,23 @@ impl Encoder {
             .stderr(Stdio::piped())
             .spawn()
             .map_err(|e| format!("cannot start ffmpeg (is it installed?): {e}"))?;
-        Ok(Encoder::Ffmpeg { child })
+        Ok(Encoder { child })
     }
 
-    fn write(&mut self, pixels: &[u8], width: u32, height: u32) -> Result<(), String> {
-        match self {
-            Encoder::Ffmpeg { child } => {
-                let stdin = child.stdin.as_mut().ok_or("ffmpeg input is not open")?;
-                // If ffmpeg stopped reading, finish() reports why.
-                let _ = stdin.write_all(pixels);
-                Ok(())
-            }
-            Encoder::Gif { encoder, frame_delay } => {
-                let mut bytes = pixels.to_vec();
-                let mut frame = gif::Frame::from_rgba_speed(width as u16, height as u16, &mut bytes, 10);
-                frame.delay = *frame_delay;
-                encoder.write_frame(&frame).map_err(|e| e.to_string())
-            }
-        }
+    fn write(&mut self, pixels: &[u8]) -> Result<(), String> {
+        let stdin = self.child.stdin.as_mut().ok_or("ffmpeg input is not open")?;
+        // If ffmpeg stopped reading, finish() reports why.
+        let _ = stdin.write_all(pixels);
+        Ok(())
     }
 
-    fn finish(self) -> Result<(), String> {
-        match self {
-            Encoder::Ffmpeg { mut child } => {
-                drop(child.stdin.take());
-                let result = child.wait_with_output().map_err(|e| format!("ffmpeg did not finish: {e}"))?;
-                if result.status.success() {
-                    Ok(())
-                } else {
-                    Err(format!("ffmpeg failed: {}", String::from_utf8_lossy(&result.stderr).trim()))
-                }
-            }
-            Encoder::Gif { .. } => Ok(()),
+    fn finish(mut self) -> Result<(), String> {
+        drop(self.child.stdin.take());
+        let result = self.child.wait_with_output().map_err(|e| format!("ffmpeg did not finish: {e}"))?;
+        if result.status.success() {
+            Ok(())
+        } else {
+            Err(format!("ffmpeg failed: {}", String::from_utf8_lossy(&result.stderr).trim()))
         }
     }
 }
@@ -331,6 +336,7 @@ mod tests {
         assert_eq!(frame_count(1000), 15);
         assert_eq!(frame_count(1), 1);
         assert_eq!(dimensions(Some("landscape")), (1280, 720));
+        assert_eq!(dimensions(None), (720, 720));
     }
 
     #[test]

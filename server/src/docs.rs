@@ -60,7 +60,7 @@ pub fn openapi() -> Value {
         "info": {
             "title": "Text Animation API",
             "version": "0.1.0",
-            "description": "Turns a sentence into an animated MP4 or GIF. Flow: GET /catalogue to see every animation and how to refer to characters, build a spec, POST /jobs, then poll GET /jobs/{id} and download GET /jobs/{id}/video. Limits: durationMs up to 100000, 15 frames per second."
+            "description": "Turns a sentence into an animated MP4, GIF or WebM, compressed for low bandwidth. Flow: GET /catalogue to see every animation and how to refer to characters, build a spec, POST /jobs, then poll GET /jobs/{id} and download GET /jobs/{id}/video. Limits: durationMs up to 100000, 15 frames per second. Text/JSON endpoints support Accept-Encoding: gzip and ETag / If-None-Match."
         },
         "components": {
             "securitySchemes": {
@@ -175,12 +175,12 @@ pub fn openapi() -> Value {
                 }))
             },
             "/catalogue": {
-                "get": secured(json!({
+                "get": json!({
                     "summary": "Everything a client needs: every animation (with index, id and description), characters, stick-man moves and how to use them",
                     "responses": {
                         "200": { "description": "animations[] has index, id, title, trigger words and looks (description). usage explains how acts refer to characters.", "content": { "application/json": { "schema": { "type": "object" } } } }
                     }
-                }))
+                })
             },
             "/jobs": {
                 "post": secured(json!({
@@ -230,7 +230,7 @@ background (WebM with alpha, for overlays), your own picture, or your own video.
 by second with a timeline.
 
 ## How to use it
-1. GET /catalogue (send header X-API-Key). It lists every animation with its index, id and description,
+1. GET /catalogue (no key needed; publicly cacheable). It lists every animation with its index, id and description,
    every character the server can draw, the stick-man moves and the style fields. Read "usage" first.
 2. Choose an animation for each character you want to move. Every animation works on every character.
    Refer to an animation by animationIndex (its index) or animationId (its id).
@@ -240,7 +240,7 @@ by second with a timeline.
    Asking for the file with Accept: video/webm (or video/mp4, image/gif) is optional; a mismatch gives 406.
 
 ## Authentication
-Every endpoint except /llms.txt and the public file link needs the header X-API-Key: <key>.
+Every endpoint except /catalogue, /llms.txt, /openapi.json, /, and the public file link needs the header X-API-Key: <key>.
 
 ## Spec
 - text: the words to draw. Spaces separate words; each word is joined by one space. Characters the server
@@ -260,8 +260,12 @@ Every endpoint except /llms.txt and the public file link needs the header X-API-
 - timeline (optional): [{"fromMs": 0, "toMs": 2000, "text": "...", "acts": [...]}]. Each entry shows its text
   only between fromMs and toMs. Entries must not overlap, and must end within durationMs.
 - stickers (up to 5) and figures: stick-man figures. See the catalogue for stickManMoves.
-- size: "square" (720x720), "portrait" (720x1280) or "landscape" (1280x720). Ignored for a video background.
+- size: "square" (720x720), "portrait" (720x1280) or "landscape" (1280x720). Ignored for a video background. MP4/WebM/GIF outputs are compressed efficiently without downscaling.
 - format: "mp4" (default), "gif" or "webm". A transparent background needs "webm". GIF cannot be transparent.
+
+## Bandwidth & caching
+- Text and JSON endpoints (/, /openapi.json, /catalogue, /llms.txt) support Accept-Encoding: gzip and ETag / If-None-Match (304 Not Modified).
+- Finished videos (/jobs/{id}/video and /files/{name}) return ETag and Cache-Control headers and support If-None-Match.
 
 ## Overlay notes
 A WebM made with background none keeps its alpha channel. Players and browsers that support VP9 alpha show it
