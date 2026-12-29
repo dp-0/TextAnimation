@@ -15,8 +15,7 @@ Every request needs the header `X-API-Key: <your key>`.
 
 | Method | Path | What it does |
 |---|---|---|
-| GET | `/catalogue` | Every character, stick-man move, animation (with description) and style field. |
-| POST | `/plan` | Body `{"text": "..."}`. Returns a full spec with the app's own letter and animation choices. |
+| GET | `/catalogue` | Every animation (index, id, description), character, stick-man move and style field, plus `usage` rules for building acts. |
 | POST | `/jobs` | Body is a spec (see below). Returns `202` with `{"id", "status": "queued"}`. |
 | GET | `/jobs/{id}` | `{"id", "status": "queued \| running \| done \| failed", "format", "error"}`. |
 | GET | `/jobs/{id}/video` | The MP4 or GIF once the job is `done`. `409` before that. |

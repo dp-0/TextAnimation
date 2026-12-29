@@ -60,7 +60,7 @@ pub fn openapi() -> Value {
         "info": {
             "title": "Text Animation API",
             "version": "0.1.0",
-            "description": "Turns a sentence into an animated MP4 or GIF. Flow: GET /catalogue to see what exists, POST /plan or build a spec, POST /jobs, then poll GET /jobs/{id} and download GET /jobs/{id}/video. Limits: text up to 200 characters, durationMs up to 30000, 15 frames per second."
+            "description": "Turns a sentence into an animated MP4 or GIF. Flow: GET /catalogue to see every animation and how to refer to characters, build a spec, POST /jobs, then poll GET /jobs/{id} and download GET /jobs/{id}/video. Limits: text up to 200 characters, durationMs up to 30000, 15 frames per second."
         },
         "components": {
             "securitySchemes": {
@@ -139,22 +139,9 @@ pub fn openapi() -> Value {
         "paths": {
             "/catalogue": {
                 "get": secured(json!({
-                    "summary": "List characters, stick-man moves, animations and style fields",
+                    "summary": "Everything a client needs: every animation (with index, id and description), characters, stick-man moves and how to use them",
                     "responses": {
-                        "200": { "description": "The catalogue. Animation descriptions are in animations[].looks.", "content": { "application/json": { "schema": { "type": "object" } } } }
-                    }
-                }))
-            },
-            "/plan": {
-                "post": secured(json!({
-                    "summary": "List each unique character in the text and the animations available for it",
-                    "requestBody": {
-                        "required": true,
-                        "content": { "application/json": { "schema": { "type": "object", "required": ["text"], "properties": { "text": { "type": "string", "maxLength": 200 } } } } }
-                    },
-                    "responses": {
-                        "200": { "description": "Each unique character with its default animation and every animation it can use, plus the stick-man moves.", "content": { "application/json": { "schema": { "type": "object" } } } },
-                        "400": error_response("The text is empty, too long, or has characters the server cannot draw")
+                        "200": { "description": "animations[] has index, id, title, trigger words and looks (description). usage explains how acts refer to characters.", "content": { "application/json": { "schema": { "type": "object" } } } }
                     }
                 }))
             },

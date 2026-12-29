@@ -1,6 +1,5 @@
 mod docs;
 mod jobs;
-mod plan;
 mod render;
 mod scene;
 mod spec;
@@ -34,7 +33,7 @@ async fn main() {
     let data_dir = PathBuf::from(std::env::var("DATA_DIR").unwrap_or_else(|_| "data".into()));
 
     let catalogue_text = std::fs::read_to_string("catalogue.json").expect("catalogue.json not found");
-    let catalogue: Value = serde_json::from_str(&catalogue_text).expect("catalogue.json is not valid JSON");
+    let catalogue = with_usage(serde_json::from_str(&catalogue_text).expect("catalogue.json is not valid JSON"));
 
     let store = jobs::Store::new(data_dir.join("jobs")).expect("cannot create the jobs folder");
     // One worker, one video at a time.
@@ -61,7 +60,6 @@ async fn main() {
         .route("/", get(get_docs_page))
         .route("/openapi.json", get(get_openapi))
         .route("/catalogue", get(get_catalogue))
-        .route("/plan", post(post_plan))
         .route("/jobs", post(post_job))
         .route("/jobs/{id}", get(get_job))
         .route("/jobs/{id}/video", get(get_video))
@@ -100,16 +98,6 @@ async fn get_catalogue(State(state): State<AppState>, headers: HeaderMap) -> Res
         return unauthorized();
     }
     Json((*state.catalogue).clone()).into_response()
-}
-
-async fn post_plan(State(state): State<AppState>, headers: HeaderMap, Json(body): Json<plan::PlanRequest>) -> Response {
-    if !authorized(&headers, &state.api_key) {
-        return unauthorized();
-    }
-    match plan::make_plan(&body.text) {
-        Ok(plan) => Json(plan).into_response(),
-        Err(message) => error(StatusCode::BAD_REQUEST, &message),
-    }
 }
 
 async fn post_job(State(state): State<AppState>, headers: HeaderMap, Json(mut spec): Json<spec::Spec>) -> Response {
@@ -214,4 +202,32 @@ async fn get_file(State(state): State<AppState>, Path(name): Path<String>) -> Re
         Ok(bytes) => ([("content-type", mime_of(&job.format))], bytes).into_response(),
         Err(_) => error(StatusCode::NOT_FOUND, "no such file"),
     }
+}
+
+/// Adds what a client needs to build a spec: each animation's index, and how acts refer to characters.
+fn with_usage(mut catalogue: Value) -> Value {
+    if let Some(animations) = catalogue["animations"].as_array_mut() {
+        for (index, animation) in animations.iter_mut().enumerate() {
+            animation["index"] = json!(index);
+        }
+    }
+    catalogue["usage"] = json!({
+        "rules": [
+            "Every character can use every animation, so any animation id works on any character.",
+            "A spec's acts is a list of {letterIndex, animationId}, one per animated character.",
+            "letterIndex is the position of the character in the text, counting from 0. Words are joined by one space, and that space counts as a position.",
+            "animationId must be exactly one of the ids in animations[].id (case-sensitive).",
+            "Stick-man figures use stickManMoves[] ids and take a letter position too (figures[].letterIndex)."
+        ],
+        "example": {
+            "text": "Hi there",
+            "acts": [
+                { "letterIndex": 0, "animationId": "jump" },
+                { "letterIndex": 3, "animationId": "spin" }
+            ],
+            "durationMs": 6000
+        },
+        "notes": "In the example, position 0 is H and position 3 is t (H=0, i=1, space=2, t=3)."
+    });
+    catalogue
 }
