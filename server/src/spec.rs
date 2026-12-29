@@ -185,6 +185,12 @@ fn check_text(text: &mut String, acts: &[Act], label: &str) -> Result<(), String
         if act.letter_index >= length {
             return Err(format!("letterIndex {} is outside the {label}", act.letter_index));
         }
+        if text.chars().nth(act.letter_index).is_some_and(char::is_whitespace) {
+            return Err(format!(
+                "letterIndex {} in the {label} points at a space; choose a letter position",
+                act.letter_index
+            ));
+        }
         let id = act.animation_id.as_deref().unwrap_or("");
         if Animation::of(id).is_none() {
             return Err(format!("unknown animationId {id:?} (see GET /catalogue)"));
@@ -311,5 +317,21 @@ fn check_move_or_animation(move_id: &str, animation: Option<&str>) -> Result<(),
         Some(_) => Ok(()),
         None if StickMove::of(move_id).is_some() => Ok(()),
         None => Err(format!("unknown stick-man move {move_id} (see GET /catalogue)")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn act(index: usize) -> Act {
+        Act { letter_index: index, animation_id: Some("jump".into()) }
+    }
+
+    #[test]
+    fn an_act_on_a_space_is_refused() {
+        let mut text = "one two".to_string();
+        assert!(check_text(&mut text, &[act(3)], "text").is_err());
+        assert!(check_text(&mut text, &[act(2)], "text").is_ok());
     }
 }
