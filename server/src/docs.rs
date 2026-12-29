@@ -73,9 +73,11 @@ pub fn openapi() -> Value {
                 },
                 "Act": {
                     "type": "object",
-                    "required": ["letterIndex", "animationId"],
+                    "required": ["letterIndex"],
+                    "description": "Send either animationIndex or animationId.",
                     "properties": {
                         "letterIndex": { "type": "integer", "minimum": 0, "description": "Character position in the joined text (words separated by one space)." },
+                        "animationIndex": { "type": "integer", "minimum": 0, "maximum": 26, "description": "Index from GET /catalogue animations[]." },
                         "animationId": { "type": "string", "enum": animation_ids() }
                     }
                 },
@@ -111,7 +113,7 @@ pub fn openapi() -> Value {
                 },
                 "Spec": {
                     "type": "object",
-                    "required": ["text", "acts", "durationMs"],
+                    "required": ["text", "durationMs"],
                     "properties": {
                         "text": { "type": "string", "maxLength": 200 },
                         "acts": { "type": "array", "items": { "$ref": "#/components/schemas/Act" } },

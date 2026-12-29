@@ -100,10 +100,17 @@ async fn get_catalogue(State(state): State<AppState>, headers: HeaderMap) -> Res
     Json((*state.catalogue).clone()).into_response()
 }
 
-async fn post_job(State(state): State<AppState>, headers: HeaderMap, Json(mut spec): Json<spec::Spec>) -> Response {
+async fn post_job(State(state): State<AppState>, headers: HeaderMap, Json(mut body): Json<Value>) -> Response {
     if !authorized(&headers, &state.api_key) {
         return unauthorized();
     }
+    if let Err(message) = resolve_animation_indexes(&mut body) {
+        return error(StatusCode::BAD_REQUEST, &message);
+    }
+    let mut spec: spec::Spec = match serde_json::from_value(body) {
+        Ok(spec) => spec,
+        Err(e) => return error(StatusCode::BAD_REQUEST, &format!("invalid spec: {e}")),
+    };
     if let Err(message) = spec::check(&mut spec) {
         return error(StatusCode::BAD_REQUEST, &message);
     }
@@ -209,25 +216,72 @@ fn with_usage(mut catalogue: Value) -> Value {
     if let Some(animations) = catalogue["animations"].as_array_mut() {
         for (index, animation) in animations.iter_mut().enumerate() {
             animation["index"] = json!(index);
+            // Trigger words are for the app's own suggestions; the LLM picks animations itself.
+            if let Some(object) = animation.as_object_mut() {
+                object.remove("words");
+                if let Some(looks) = object.remove("looks") {
+                    object.insert("description".into(), looks);
+                }
+            }
         }
     }
     catalogue["usage"] = json!({
         "rules": [
             "Every character can use every animation, so any animation id works on any character.",
-            "A spec's acts is a list of {letterIndex, animationId}, one per animated character.",
+            "A spec's acts is a list of {letterIndex, animationIndex} or {letterIndex, animationId}, one per animated character.",
+            "animationIndex is the animation's index from animations[]. Either that or animationId can be sent.",
             "letterIndex is the position of the character in the text, counting from 0. Words are joined by one space, and that space counts as a position.",
-            "animationId must be exactly one of the ids in animations[].id (case-sensitive).",
+            "animationId, when used, must be exactly one of the ids in animations[].id (case-sensitive).",
             "Stick-man figures use stickManMoves[] ids and take a letter position too (figures[].letterIndex)."
         ],
         "example": {
             "text": "Hi there",
             "acts": [
-                { "letterIndex": 0, "animationId": "jump" },
+                { "letterIndex": 0, "animationIndex": 3 },
                 { "letterIndex": 3, "animationId": "spin" }
             ],
             "durationMs": 6000
         },
-        "notes": "In the example, position 0 is H and position 3 is t (H=0, i=1, space=2, t=3)."
+        "notes": "In the example, position 0 is H (animation index 3 is jump) and position 3 is t. H=0, i=1, space=2, t=3."
     });
     catalogue
+}
+
+/// Turns each act's animationIndex into the matching animationId, so the spec only has ids from then on.
+fn resolve_animation_indexes(body: &mut Value) -> Result<(), String> {
+    let Some(acts) = body.get_mut("acts").and_then(Value::as_array_mut) else {
+        return Ok(());
+    };
+    for act in acts {
+        let Some(object) = act.as_object_mut() else {
+            continue;
+        };
+        if let Some(index) = object.remove("animationIndex") {
+            let index = index.as_u64().ok_or("animationIndex must be a whole number")?;
+            let animation = scene::animations::Animation::ALL
+                .get(index as usize)
+                .ok_or_else(|| format!("animationIndex {index} does not exist (see GET /catalogue)"))?;
+            object.insert("animationId".into(), json!(animation.id()));
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn animation_index_becomes_its_id() {
+        let mut body = json!({ "text": "Hi", "durationMs": 3000, "acts": [{ "letterIndex": 0, "animationIndex": 3 }] });
+        resolve_animation_indexes(&mut body).unwrap();
+        assert_eq!(body["acts"][0]["animationId"], "jump");
+        assert!(body["acts"][0].get("animationIndex").is_none());
+    }
+
+    #[test]
+    fn unknown_animation_index_is_refused() {
+        let mut body = json!({ "text": "Hi", "durationMs": 3000, "acts": [{ "letterIndex": 0, "animationIndex": 99 }] });
+        assert!(resolve_animation_indexes(&mut body).is_err());
+    }
 }
