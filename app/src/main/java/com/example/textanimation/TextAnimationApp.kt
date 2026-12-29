@@ -10,6 +10,7 @@ import com.example.textanimation.ads.AdManager
 import com.example.textanimation.ads.AdMobInterstitial
 import com.example.textanimation.ai.HttpAiClient
 import com.example.textanimation.analysis.SuggestionService
+import com.example.textanimation.editor.BackgroundImages
 import com.example.textanimation.editor.Library
 import com.example.textanimation.export.ClipExporter
 import com.example.textanimation.export.FolderSaver
@@ -32,6 +33,9 @@ class TextAnimationApp : Application() {
 
     val settings by lazy { SettingsRepository(settingsStore, KeystoreKeyVault(settingsStore)) }
     val library by lazy { Library(libraryStore) }
+    val backgrounds by lazy {
+        BackgroundImages(File(filesDir, "backgrounds")) { contentResolver.openInputStream(it) }
+    }
     val ai by lazy { HttpAiClient(OkHttpClient(), BuildConfig.DEBUG) }
     val suggestions by lazy { SuggestionService(ai) }
     val saver by lazy { FolderSaver(this) }

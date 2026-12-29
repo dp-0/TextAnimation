@@ -44,6 +44,9 @@ fun AnimationSpec.withDuration(ms: Long): AnimationSpec = copy(durationMs = ms.c
 
 fun AnimationSpec.withStyle(style: TextStyle): AnimationSpec = copy(style = style)
 
+/** Sets or clears (null) the stored picture behind the text. */
+fun AnimationSpec.withBackgroundImage(path: String?): AnimationSpec = copy(style = style.copy(backgroundImage = path))
+
 /**
  * Gives the character at [letterIndex] the animation [animationId], or stops it moving when null.
  * Its scene grows or shrinks so that each animation keeps its pace.

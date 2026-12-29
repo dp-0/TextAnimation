@@ -57,7 +57,7 @@ class MainActivity : ComponentActivity() {
             initializer {
                 EditorViewModel(
                     app.suggestions, app.settings.settings, app.library,
-                    app.adManager, app.exporter, app.saver, createSavedStateHandle(),
+                    app.adManager, app.exporter, app.saver, createSavedStateHandle(), app.backgrounds,
                 )
             }
         }

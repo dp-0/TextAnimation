@@ -26,6 +26,8 @@ fun validateSpec(spec: AnimationSpec): List<String> {
         check(COLOR.matches(background), "style.background", "must be #RRGGBB")
         check(positionX in 0.0..1.0, "style.positionX", "must be 0..1")
         check(positionY in 0.0..1.0, "style.positionY", "must be 0..1")
+        check(backgroundImage == null || backgroundImage.startsWith("/") && backgroundImage.endsWith(".jpg"),
+            "style.backgroundImage", "must be a stored .jpg path")
     }
 
     if (spec.scenes.isNotEmpty()) {
