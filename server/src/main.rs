@@ -70,7 +70,7 @@ async fn main() {
         .route("/catalogue", get(get_catalogue))
         .route("/uploads", post(post_upload).layer(DefaultBodyLimit::max(uploads::VIDEO_LIMIT + 1024)))
         .route("/llms.txt", get(get_llms_txt))
-        .route("/jobs", post(post_job))
+        .route("/jobs", post(post_job).layer(DefaultBodyLimit::max(JOB_BODY_LIMIT)))
         .route("/jobs/{id}", get(get_job))
         .route("/jobs/{id}/video", get(get_video))
         .route("/files/{name}", get(get_file))
@@ -115,6 +115,9 @@ async fn post_job(State(state): State<AppState>, headers: HeaderMap, Json(mut bo
         return unauthorized();
     }
     if let Err(message) = resolve_animation_indexes(&mut body) {
+        return error(StatusCode::BAD_REQUEST, &message);
+    }
+    if let Err(message) = store_inline_background(&mut body, state.store.uploads_dir()) {
         return error(StatusCode::BAD_REQUEST, &message);
     }
     let mut spec: spec::Spec = match serde_json::from_value(body) {
@@ -373,4 +376,37 @@ async fn post_upload(State(state): State<AppState>, headers: HeaderMap, mut mult
 
 async fn get_llms_txt() -> Response {
     ([("content-type", "text/plain; charset=utf-8")], docs::llms_txt()).into_response()
+}
+
+/// A job body can carry a picture or video inline, base64 in a data URL, so it may be large.
+const JOB_BODY_LIMIT: usize = 140 * 1024 * 1024;
+
+/// Turns an inline background ({"type": "image" | "video", "data": "data:<type>;base64,..."}) into a stored
+/// upload, and rewrites the background to refer to it by id. Everything after this works as for an upload id.
+fn store_inline_background(body: &mut Value, uploads: &PathBuf) -> Result<(), String> {
+    use base64::Engine;
+    let Some(background) = body.get_mut("background").and_then(Value::as_object_mut) else {
+        return Ok(());
+    };
+    let Some(data) = background.get("data").and_then(Value::as_str).map(str::to_string) else {
+        return Ok(());
+    };
+    let wanted = background.get("type").and_then(Value::as_str).unwrap_or("");
+    let encoded = data.split_once(",").map(|(_, rest)| rest).unwrap_or(&data);
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(encoded.trim())
+        .map_err(|_| "the background data is not valid base64".to_string())?;
+    let (kind, extension) = uploads::sniff(&bytes).ok_or("the background data is not a PNG, JPEG, WebP, MP4 or WebM file")?;
+    if kind.name() != wanted {
+        return Err(format!("the background type is {wanted} but the data is a {}", kind.name()));
+    }
+    let limit = if kind == uploads::Kind::Image { uploads::IMAGE_LIMIT } else { uploads::VIDEO_LIMIT };
+    if bytes.len() > limit {
+        return Err("the background file is too large".into());
+    }
+    let id = uuid::Uuid::new_v4().to_string();
+    std::fs::write(uploads.join(format!("{id}.{extension}")), &bytes).map_err(|_| "could not save the background".to_string())?;
+    background.remove("data");
+    background.insert("id".into(), json!(id));
+    Ok(())
 }

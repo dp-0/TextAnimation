@@ -25,7 +25,7 @@ impl Default for Style {
         Style {
             size_fraction: 0.12,
             color: "#000000".into(),
-            background: "#FAFAFA".into(),
+            background: "#FFFFFF".into(),
             position_x: 0.5,
             position_y: 0.5,
             zoom: 1.0,

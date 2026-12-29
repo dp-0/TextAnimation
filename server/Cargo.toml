@@ -5,6 +5,7 @@ edition = "2024"
 
 [dependencies]
 axum = { version = "0.8.9", features = ["multipart"] }
+base64 = "0.23.1"
 dotenvy = "0.15.7"
 gif = "0.14.2"
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp"] }

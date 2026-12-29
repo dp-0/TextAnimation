@@ -73,12 +73,13 @@ pub fn openapi() -> Value {
                 },
                 "Background": {
                     "type": "object",
-                    "description": "What is behind the text. Omit for the style colour.",
+                    "description": "What is behind the text. Omit for white. For image or video, send either id (from POST /uploads) or data (base64 data URL, e.g. data:image/png;base64,...).",
                     "required": ["type"],
                     "properties": {
                         "type": { "type": "string", "enum": ["color", "none", "image", "video"] },
                         "value": { "type": "string", "description": "#RRGGBB, for type color." },
-                        "id": { "type": "string", "format": "uuid", "description": "Upload id, for type image or video." }
+                        "id": { "type": "string", "format": "uuid", "description": "Upload id, for type image or video." },
+                        "data": { "type": "string", "description": "Base64 data URL of the picture or video, for type image or video. Alternative to id." }
                     }
                 },
                 "Segment": {
@@ -249,11 +250,13 @@ Every endpoint except /llms.txt and the public file link needs the header X-API-
 - durationMs: clip length in milliseconds, 1 to 100000. Optional with a video background (the video's length
   is used) and with a timeline (the last entry's end is used).
 - style: sizeFraction (0.01 to 1), color and background ("#RRGGBB"), positionX and positionY (0 to 1), zoom (0.3 to 2.5).
-- background (optional; without it the style background colour is used):
+- background (optional; without it the background is white):
   - {"type": "color", "value": "#FAFAFA"}
   - {"type": "none"}: transparent. Needs format "webm". Use this for an overlay.
   - {"type": "image", "id": "<upload id>"}: a picture from POST /uploads, scaled to cover the frame.
+    Or send the picture inline: {"type": "image", "data": "data:image/png;base64,<...>"}.
   - {"type": "video", "id": "<upload id>"}: a video from POST /uploads. Its length and size are used. Max 100 seconds.
+    Or send it inline: {"type": "video", "data": "data:video/mp4;base64,<...>"}.
 - timeline (optional): [{"fromMs": 0, "toMs": 2000, "text": "...", "acts": [...]}]. Each entry shows its text
   only between fromMs and toMs. Entries must not overlap, and must end within durationMs.
 - stickers (up to 5) and figures: stick-man figures. See the catalogue for stickManMoves.
