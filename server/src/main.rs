@@ -107,7 +107,7 @@ async fn post_plan(State(state): State<AppState>, headers: HeaderMap, Json(body)
         return unauthorized();
     }
     match plan::make_plan(&body.text) {
-        Ok(spec) => Json(spec).into_response(),
+        Ok(plan) => Json(plan).into_response(),
         Err(message) => error(StatusCode::BAD_REQUEST, &message),
     }
 }

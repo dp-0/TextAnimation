@@ -102,7 +102,10 @@ pub struct Spec {
     pub format: Option<String>,
 }
 
-/// The stick-man's moves, by the ids the catalogue lists.
+/// The stick-man's move ids, as the catalogue lists them.
+pub const MOVE_IDS: [&str; 7] = ["wave", "dance", "run", "jump", "point", "clap", "sit"];
+
+/// The stick-man's moves.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StickMove {
     Wave,

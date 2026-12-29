@@ -147,13 +147,13 @@ pub fn openapi() -> Value {
             },
             "/plan": {
                 "post": secured(json!({
-                    "summary": "Turn a sentence into a full spec, using the app's own letter and animation choices",
+                    "summary": "List each unique character in the text and the animations available for it",
                     "requestBody": {
                         "required": true,
                         "content": { "application/json": { "schema": { "type": "object", "required": ["text"], "properties": { "text": { "type": "string", "maxLength": 200 } } } } }
                     },
                     "responses": {
-                        "200": { "description": "A spec ready for POST /jobs.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Spec" } } } },
+                        "200": { "description": "Each unique character with its default animation and every animation it can use, plus the stick-man moves.", "content": { "application/json": { "schema": { "type": "object" } } } },
                         "400": error_response("The text is empty, too long, or has characters the server cannot draw")
                     }
                 }))
