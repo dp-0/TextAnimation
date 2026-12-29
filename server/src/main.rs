@@ -1,0 +1,216 @@
+mod docs;
+mod jobs;
+mod plan;
+mod render;
+mod scene;
+mod spec;
+
+use axum::{
+    Json, Router,
+    extract::{Path, Query, State},
+    http::{HeaderMap, StatusCode},
+    response::{IntoResponse, Response},
+    routing::{get, post},
+};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::{path::PathBuf, sync::Arc};
+use tokio::sync::mpsc;
+
+#[derive(Clone)]
+struct AppState {
+    api_key: Arc<String>,
+    catalogue: Arc<Value>,
+    store: jobs::Store,
+    queue: mpsc::Sender<String>,
+    public_base: Arc<String>,
+}
+
+#[tokio::main]
+async fn main() {
+    let _ = dotenvy::dotenv();
+    let api_key = std::env::var("API_KEY").expect("API_KEY must be set (see .env.example)");
+    let port = std::env::var("PORT").unwrap_or_else(|_| "8080".into());
+    let data_dir = PathBuf::from(std::env::var("DATA_DIR").unwrap_or_else(|_| "data".into()));
+
+    let catalogue_text = std::fs::read_to_string("catalogue.json").expect("catalogue.json not found");
+    let catalogue: Value = serde_json::from_str(&catalogue_text).expect("catalogue.json is not valid JSON");
+
+    let store = jobs::Store::new(data_dir.join("jobs")).expect("cannot create the jobs folder");
+    // One worker, one video at a time.
+    let (queue, mut receiver) = mpsc::channel::<String>(100);
+    let worker_store = store.clone();
+    tokio::spawn(async move {
+        while let Some(id) = receiver.recv().await {
+            jobs::run(&worker_store, &id).await;
+        }
+    });
+
+    let public_base = std::env::var("PUBLIC_BASE_URL")
+        .map(|url| url.trim_end_matches('/').to_string())
+        .unwrap_or_else(|_| format!("http://localhost:{port}"));
+
+    let state = AppState {
+        api_key: Arc::new(api_key),
+        catalogue: Arc::new(catalogue),
+        store,
+        queue,
+        public_base: Arc::new(public_base),
+    };
+    let app = Router::new()
+        .route("/", get(get_docs_page))
+        .route("/openapi.json", get(get_openapi))
+        .route("/catalogue", get(get_catalogue))
+        .route("/plan", post(post_plan))
+        .route("/jobs", post(post_job))
+        .route("/jobs/{id}", get(get_job))
+        .route("/jobs/{id}/video", get(get_video))
+        .route("/files/{name}", get(get_file))
+        .with_state(state);
+
+    let listener = tokio::net::TcpListener::bind(format!("0.0.0.0:{port}"))
+        .await
+        .expect("cannot bind the port");
+    println!("listening on port {port}");
+    axum::serve(listener, app).await.expect("server stopped");
+}
+
+fn authorized(headers: &HeaderMap, key: &str) -> bool {
+    headers.get("x-api-key").and_then(|value| value.to_str().ok()) == Some(key)
+}
+
+fn error(status: StatusCode, message: &str) -> Response {
+    (status, Json(json!({ "error": message }))).into_response()
+}
+
+fn unauthorized() -> Response {
+    error(StatusCode::UNAUTHORIZED, "missing or wrong X-API-Key header")
+}
+
+async fn get_docs_page() -> Response {
+    axum::response::Html(docs::page()).into_response()
+}
+
+async fn get_openapi() -> Response {
+    Json(docs::openapi()).into_response()
+}
+
+async fn get_catalogue(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    if !authorized(&headers, &state.api_key) {
+        return unauthorized();
+    }
+    Json((*state.catalogue).clone()).into_response()
+}
+
+async fn post_plan(State(state): State<AppState>, headers: HeaderMap, Json(body): Json<plan::PlanRequest>) -> Response {
+    if !authorized(&headers, &state.api_key) {
+        return unauthorized();
+    }
+    match plan::make_plan(&body.text) {
+        Ok(spec) => Json(spec).into_response(),
+        Err(message) => error(StatusCode::BAD_REQUEST, &message),
+    }
+}
+
+async fn post_job(State(state): State<AppState>, headers: HeaderMap, Json(mut spec): Json<spec::Spec>) -> Response {
+    if !authorized(&headers, &state.api_key) {
+        return unauthorized();
+    }
+    if let Err(message) = spec::check(&mut spec) {
+        return error(StatusCode::BAD_REQUEST, &message);
+    }
+    let id = match state.store.create(&spec) {
+        Ok(id) => id,
+        Err(_) => return error(StatusCode::INTERNAL_SERVER_ERROR, "could not save the job"),
+    };
+    if state.queue.send(id.clone()).await.is_err() {
+        return error(StatusCode::INTERNAL_SERVER_ERROR, "the job queue is closed");
+    }
+    (StatusCode::ACCEPTED, Json(json!({ "id": id, "status": "queued" }))).into_response()
+}
+
+async fn get_job(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<String>) -> Response {
+    if !authorized(&headers, &state.api_key) {
+        return unauthorized();
+    }
+    match state.store.load(&id) {
+        Some(job) => Json(job).into_response(),
+        None => error(StatusCode::NOT_FOUND, "no such job"),
+    }
+}
+
+#[derive(Deserialize)]
+struct VideoQuery {
+    /// "content" (default) returns the file; "url" returns {"url": ...} pointing at the public file.
+    result: Option<String>,
+}
+
+/// Whether the Accept header allows the job's file type. No Accept header allows anything.
+fn accepts(headers: &HeaderMap, format: &str) -> bool {
+    // A gif may be asked for as image/gif or video/gif.
+    let names: &[&str] = if format == "gif" { &["image/gif", "video/gif"] } else { &["video/mp4"] };
+    match headers.get("accept").and_then(|v| v.to_str().ok()) {
+        None => true,
+        Some(accept) => accept.split(',').any(|item| {
+            let kind = item.split(';').next().unwrap_or("").trim();
+            names.contains(&kind) || kind == "*/*" || kind == "video/*" || kind == "image/*"
+        }),
+    }
+}
+
+fn mime_of(format: &str) -> &'static str {
+    if format == "gif" { "image/gif" } else { "video/mp4" }
+}
+
+async fn get_video(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Query(query): Query<VideoQuery>,
+) -> Response {
+    if !authorized(&headers, &state.api_key) {
+        return unauthorized();
+    }
+    let Some(job) = state.store.load(&id) else {
+        return error(StatusCode::NOT_FOUND, "no such job");
+    };
+    if job.status != "done" {
+        return error(StatusCode::CONFLICT, "the video is not ready yet");
+    }
+    if !accepts(&headers, &job.format) {
+        return error(
+            StatusCode::NOT_ACCEPTABLE,
+            &format!("this job makes a {}; the Accept header does not allow it", mime_of(&job.format)),
+        );
+    }
+    match query.result.as_deref().unwrap_or("content") {
+        "url" => {
+            let extension = if job.format == "gif" { "gif" } else { "mp4" };
+            let url = format!("{}/files/{}.{}", state.public_base, job.id, extension);
+            Json(json!({ "url": url })).into_response()
+        }
+        "content" => match tokio::fs::read(state.store.video_path(&id, &job.format)).await {
+            Ok(bytes) => ([("content-type", mime_of(&job.format))], bytes).into_response(),
+            Err(_) => error(StatusCode::INTERNAL_SERVER_ERROR, "the video file is missing"),
+        },
+        _ => error(StatusCode::BAD_REQUEST, "result must be content or url"),
+    }
+}
+
+/// Public file for a finished job. Needs no key: the link is the secret (an unguessable job id).
+async fn get_file(State(state): State<AppState>, Path(name): Path<String>) -> Response {
+    let Some((id, extension)) = name.rsplit_once('.') else {
+        return error(StatusCode::NOT_FOUND, "no such file");
+    };
+    let Some(job) = state.store.load(id) else {
+        return error(StatusCode::NOT_FOUND, "no such file");
+    };
+    let expected = if job.format == "gif" { "gif" } else { "mp4" };
+    if job.status != "done" || extension != expected {
+        return error(StatusCode::NOT_FOUND, "no such file");
+    }
+    match tokio::fs::read(state.store.video_path(id, &job.format)).await {
+        Ok(bytes) => ([("content-type", mime_of(&job.format))], bytes).into_response(),
+        Err(_) => error(StatusCode::NOT_FOUND, "no such file"),
+    }
+}
