@@ -1,5 +1,6 @@
 package com.example.textanimation.editor
 
+import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -62,6 +63,7 @@ class EditorViewModel(
     private val exporter: ClipExporter,
     private val saver: FileSaver,
     private val state: SavedStateHandle,
+    private val images: BackgroundImages,
 ) : ViewModel() {
     private val _text = MutableStateFlow(state.get<String>(TEXT).orEmpty())
     val text: StateFlow<String> = _text.asStateFlow()
@@ -86,6 +88,11 @@ class EditorViewModel(
     val appSettings: Flow<AppSettings> = settings
 
     private var exportJob: Job? = null
+
+    init {
+        // Pictures left behind by a crash or an older version are removed.
+        viewModelScope.launch { sweepPictures() }
+    }
 
     fun setText(value: String) {
         // One past the limit is kept so the user sees why it is refused.
@@ -117,7 +124,10 @@ class EditorViewModel(
         val input = usableText() ?: return
         setEditor(EditorState(input, spec))
         setExport(ExportUi.Idle)
-        viewModelScope.launch { library.addRecent(RecentClip(input, spec)) }
+        viewModelScope.launch {
+            library.addRecent(RecentClip(input, spec))
+            sweepPictures()
+        }
     }
 
     fun openRecent(clip: RecentClip) {
@@ -133,7 +143,12 @@ class EditorViewModel(
     fun close() {
         cancelExport()
         // Keeps the edits, so "Recent clips" reopens what was on screen.
-        _editor.value?.let { viewModelScope.launch { library.addRecent(RecentClip(it.spec.text, it.spec)) } }
+        _editor.value?.let {
+            viewModelScope.launch {
+                library.addRecent(RecentClip(it.spec.text, it.spec))
+                sweepPictures()
+            }
+        }
         setEditor(null)
         setExport(ExportUi.Idle)
     }
@@ -141,6 +156,26 @@ class EditorViewModel(
     fun edit(spec: AnimationSpec) = change { it.edit(spec) }
     fun undo() = change { it.undo() }
     fun redo() = change { it.redo() }
+
+    /** Stores the picked picture as a copy and puts it behind the text. */
+    fun setBackgroundImage(uri: Uri) {
+        viewModelScope.launch {
+            val path = images.store(uri)
+            if (path == null) {
+                _message.value = "Could not read that picture. Try another."
+                return@launch
+            }
+            change { it.edit(it.spec.withBackgroundImage(path)) }
+            images.release(path)
+            sweepPictures()
+        }
+    }
+
+    fun removeBackgroundImage() {
+        change { it.edit(it.spec.withBackgroundImage(null)) }
+        // Undo can still bring the picture back until the history is dropped, so its copy stays until then.
+        viewModelScope.launch { sweepPictures() }
+    }
 
     /** Replaces the words being edited, and the typed text to match. */
     fun changeText(input: String) {
@@ -156,11 +191,24 @@ class EditorViewModel(
     }
 
     fun deletePreset(name: String) {
-        viewModelScope.launch { library.deletePreset(name) }
+        viewModelScope.launch {
+            library.deletePreset(name)
+            sweepPictures()
+        }
     }
 
     fun deleteRecent(text: String) {
-        viewModelScope.launch { library.removeRecent(text) }
+        viewModelScope.launch {
+            library.removeRecent(text)
+            sweepPictures()
+        }
+    }
+
+    /** Deletes the copies no saved clip, preset or open edit (with its undo history) still uses. */
+    private suspend fun sweepPictures() = images.sweep {
+        val editing = _editor.value?.let { listOf(it.spec) + it.past + it.future }.orEmpty()
+        val saved = library.presets.first().map { it.spec } + library.recents.first().map { it.spec }
+        (editing + saved).mapNotNull { it.style.backgroundImage }.toSet()
     }
 
     fun export(format: ExportFormat, size: ClipSize) {

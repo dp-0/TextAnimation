@@ -13,6 +13,8 @@ data class TextStyle(
     val positionY: Double = 0.5,
     /** The user's own scaling of the fitted text; above 1 it may run off the canvas. */
     val zoom: Double = 1.0,
+    /** Absolute path of the app's own copy of a picture behind the text; null for the plain [background] colour. */
+    val backgroundImage: String? = null,
 )
 
 /** The character at [letterIndex] of the text plays the animation [animationId] from the library. */

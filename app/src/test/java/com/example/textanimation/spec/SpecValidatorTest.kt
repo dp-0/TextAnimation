@@ -34,6 +34,13 @@ class SpecValidatorTest {
         rejects("figures[1].letterIndex", valid.copy(figures = listOf(Figure(1, wave), Figure(0, wave))))
     }
 
+    @Test fun backgroundPictureMustBeAStoredJpeg() {
+        assertEquals(emptyList<String>(), validateSpec(style(TextStyle())))
+        assertEquals(emptyList<String>(), validateSpec(style(TextStyle(backgroundImage = "/data/x/backgrounds/a.jpg"))))
+        rejects("style.backgroundImage", style(TextStyle(backgroundImage = "content://media/1")))
+        rejects("style.backgroundImage", style(TextStyle(backgroundImage = "/data/x/a.png")))
+    }
+
     @Test fun oldSavedSpecHasNoStickers() {
         val old = Json.decodeFromString(AnimationSpec.serializer(), """{"text":"Hi","acts":[],"durationMs":3000}""")
         assertEquals(emptyList<Sticker>(), old.stickers)

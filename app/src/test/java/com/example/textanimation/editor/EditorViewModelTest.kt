@@ -60,7 +60,10 @@ class EditorViewModelTest {
     private var chosenFolder: String? = null
     private val savedInto = mutableListOf<String?>()
 
-    private fun model(state: SavedStateHandle = handle): EditorViewModel {
+    private fun model(
+        state: SavedStateHandle = handle,
+        images: BackgroundImages = BackgroundImages(File(folder.root, "pictures")) { null },
+    ): EditorViewModel {
         val ai = object : AiClient {
             override suspend fun suggest(config: AiConfig, text: String) = AiResult.Failed(Reason.HTTP)
             override suspend fun testConnection(config: AiConfig): Reason? = null
@@ -87,8 +90,23 @@ class EditorViewModelTest {
         }
         return EditorViewModel(
             SuggestionService(ai), flowOf(settings), Library(store),
-            AdManager(loader, { false }), exporter, saver, state,
+            AdManager(loader, { false }), exporter, saver, state, images,
         )
+    }
+
+    @Test fun unusedPicturesAreDeletedAndUsedOnesKept() {
+        val folderOfPictures = File(folder.root, "pictures").apply { mkdirs() }
+        val used = File(folderOfPictures, "used.jpg").apply { writeText("a") }
+        val unused = File(folderOfPictures, "unused.jpg").apply { writeText("b") }
+        val images = BackgroundImages(folderOfPictures) { null }
+        val model = model(images = images)
+
+        model.setText("Hi")
+        model.open(buildSpec("Hi")!!.copy(style = TextStyle(backgroundImage = used.absolutePath)))
+
+        runBlocking { withTimeout(5000) { while (unused.exists()) kotlinx.coroutines.delay(20) } }
+        assertTrue(used.exists())
+        assertTrue(!unused.exists())
     }
 
     private fun opened() = model().apply {

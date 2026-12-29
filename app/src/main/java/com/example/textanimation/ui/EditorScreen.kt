@@ -1,6 +1,9 @@
 package com.example.textanimation.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -94,6 +97,9 @@ fun EditorScreen(model: EditorViewModel) {
     var sharing by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     var naming by rememberSaveable { mutableStateOf(false) }
+    val pickPicture = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        uri?.let { model.setBackgroundImage(it) }
+    }
     var tapped by rememberSaveable { mutableStateOf<Int?>(null) }
     // Holding the canvas pauses it for moving and editing, until Done or Back.
     var arranging by rememberSaveable { mutableStateOf(false) }
@@ -232,6 +238,15 @@ fun EditorScreen(model: EditorViewModel) {
                     Section("Colors") {
                         Swatches("Text", style.color) { model.edit(spec.withStyle(style.copy(color = it))) }
                         Swatches("Background", style.background) { model.edit(spec.withStyle(style.copy(background = it))) }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Background picture", Modifier.weight(1f))
+                            TextButton(onClick = {
+                                pickPicture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            }) { Text(if (style.backgroundImage == null) "Choose" else "Change") }
+                            if (style.backgroundImage != null) {
+                                TextButton(onClick = { model.removeBackgroundImage() }) { Text("Remove") }
+                            }
+                        }
                     }
                 }
             }
