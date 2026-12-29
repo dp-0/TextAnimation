@@ -1,5 +1,8 @@
 //! Words, the default animation for each letter, and how a text is cut into shots and timed.
 //! Port of the text rules in scene/Scenes.kt and scene/Shots.kt.
+// The spec builder and its rules are kept for a future endpoint; /plan does not use them yet.
+#![allow(dead_code)]
+
 use super::animations::Animation;
 use super::glyphs::rig_for;
 use crate::spec::{Act, Figure, Scene, Spec, Style};

@@ -72,7 +72,8 @@ impl Animation {
         Animation::ALL.iter().copied().find(|a| a.id() == id)
     }
 
-    /// The trigger words, as in the app's Animation enum.
+    /// The trigger words, as in the app's Animation enum. Used by the spec builder.
+    #[allow(dead_code)]
     pub fn words(self) -> &'static str {
         use Animation::*;
         match self {
@@ -89,6 +90,7 @@ impl Animation {
         }
     }
 
+    #[allow(dead_code)]
     /// True when `word`, with punctuation ignored, is one of this animation's trigger words.
     pub fn named_by(self, word: &str) -> bool {
         let plain: String = word.chars().filter(|c| c.is_alphabetic()).collect::<String>().to_lowercase();
