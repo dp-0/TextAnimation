@@ -1,6 +1,6 @@
 //! The animation spec: what a job draws. Field names match the app's AnimationSpec (camelCase in JSON).
 use crate::scene::animations::Animation;
-use crate::scene::text::{can_draw, words_of, MAX_CHARS, MAX_CLIP_MS};
+use crate::scene::text::{can_draw, words_of, MAX_CLIP_MS};
 use serde::{Deserialize, Serialize};
 
 pub const MAX_STICKERS: usize = 5;
@@ -147,9 +147,6 @@ pub fn check(spec: &mut Spec) -> Result<(), String> {
     let length = spec.text.chars().count();
     if length == 0 {
         return Err("text is empty".into());
-    }
-    if length > MAX_CHARS {
-        return Err(format!("text must be at most {MAX_CHARS} characters"));
     }
     if !can_draw(&spec.text) {
         return Err("text has characters the server cannot draw (see GET /catalogue)".into());

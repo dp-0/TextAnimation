@@ -41,7 +41,7 @@ Every request needs the header `X-API-Key: <your key>`.
 - `letterIndex` counts characters in the joined text (words separated by one space).
 - `size`: `square` (720x720), `portrait` (720x1280) or `landscape` (1280x720).
 - `format`: `mp4` or `gif`.
-- Limits: text up to 200 characters, `durationMs` up to 30000, 15 frames per second, up to 5 stickers.
+- Limits: `durationMs` up to 30000, 15 frames per second, up to 5 stickers. The text has no length limit.
 - Not supported yet: background pictures (`style.backgroundImage` is refused).
 
 ## Layout

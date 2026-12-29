@@ -60,7 +60,7 @@ pub fn openapi() -> Value {
         "info": {
             "title": "Text Animation API",
             "version": "0.1.0",
-            "description": "Turns a sentence into an animated MP4 or GIF. Flow: GET /catalogue to see every animation and how to refer to characters, build a spec, POST /jobs, then poll GET /jobs/{id} and download GET /jobs/{id}/video. Limits: text up to 200 characters, durationMs up to 30000, 15 frames per second."
+            "description": "Turns a sentence into an animated MP4 or GIF. Flow: GET /catalogue to see every animation and how to refer to characters, build a spec, POST /jobs, then poll GET /jobs/{id} and download GET /jobs/{id}/video. Limits: durationMs up to 30000, 15 frames per second."
         },
         "components": {
             "securitySchemes": {
@@ -115,7 +115,7 @@ pub fn openapi() -> Value {
                     "type": "object",
                     "required": ["text", "durationMs"],
                     "properties": {
-                        "text": { "type": "string", "maxLength": 200 },
+                        "text": { "type": "string" },
                         "acts": { "type": "array", "items": { "$ref": "#/components/schemas/Act" } },
                         "durationMs": { "type": "integer", "minimum": 1, "maximum": 30000 },
                         "style": text_style,
