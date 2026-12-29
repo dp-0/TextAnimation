@@ -9,7 +9,7 @@ use crate::spec::{Act, Figure, Scene, Spec, Style};
 use std::collections::HashSet;
 
 pub const MAX_CHARS: usize = 200;
-pub const MAX_CLIP_MS: i64 = 30_000;
+pub const MAX_CLIP_MS: i64 = 100_000;
 pub const ACT_MS: i64 = 3000;
 pub const TYPE_MS: i64 = 150;
 pub const MOVE_MS: i64 = 2000;

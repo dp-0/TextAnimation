@@ -60,7 +60,7 @@ pub fn openapi() -> Value {
         "info": {
             "title": "Text Animation API",
             "version": "0.1.0",
-            "description": "Turns a sentence into an animated MP4 or GIF. Flow: GET /catalogue to see every animation and how to refer to characters, build a spec, POST /jobs, then poll GET /jobs/{id} and download GET /jobs/{id}/video. Limits: durationMs up to 30000, 15 frames per second."
+            "description": "Turns a sentence into an animated MP4 or GIF. Flow: GET /catalogue to see every animation and how to refer to characters, build a spec, POST /jobs, then poll GET /jobs/{id} and download GET /jobs/{id}/video. Limits: durationMs up to 100000, 15 frames per second."
         },
         "components": {
             "securitySchemes": {
@@ -117,7 +117,7 @@ pub fn openapi() -> Value {
                     "properties": {
                         "text": { "type": "string" },
                         "acts": { "type": "array", "items": { "$ref": "#/components/schemas/Act" } },
-                        "durationMs": { "type": "integer", "minimum": 1, "maximum": 30000 },
+                        "durationMs": { "type": "integer", "minimum": 1, "maximum": 100000 },
                         "style": text_style,
                         "scenes": { "type": "array", "items": { "$ref": "#/components/schemas/Scene" }, "description": "Empty means one shot. Words of all scenes must add up to the words in text." },
                         "typewriter": { "type": "boolean", "default": false },
