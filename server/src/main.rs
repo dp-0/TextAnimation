@@ -177,7 +177,8 @@ async fn get_video(
     if job.status != "done" {
         return error(StatusCode::CONFLICT, "the video is not ready yet");
     }
-    if !accepts(&headers, &job.format) {
+    // The url result is JSON, so the Accept header only matters for the file itself.
+    if query.result.as_deref() != Some("url") && !accepts(&headers, &job.format) {
         return error(
             StatusCode::NOT_ACCEPTABLE,
             &format!("this job makes a {}; the Accept header does not allow it", mime_of(&job.format)),
