@@ -237,12 +237,12 @@ fn with_usage(mut catalogue: Value) -> Value {
         "example": {
             "text": "Hi there",
             "acts": [
-                { "letterIndex": 0, "animationIndex": 3 },
+                { "letterIndex": 0, "animationIndex": 0 },
                 { "letterIndex": 3, "animationId": "spin" }
             ],
             "durationMs": 6000
         },
-        "notes": "In the example, position 0 is H (animation index 3 is jump) and position 3 is t. H=0, i=1, space=2, t=3."
+        "notes": "In the example, position 0 is H and gets animation index 0 (jump). Position 3 is t and gets spin by id. H=0, i=1, space=2, t=3."
     });
     catalogue
 }
@@ -273,7 +273,7 @@ mod tests {
 
     #[test]
     fn animation_index_becomes_its_id() {
-        let mut body = json!({ "text": "Hi", "durationMs": 3000, "acts": [{ "letterIndex": 0, "animationIndex": 3 }] });
+        let mut body = json!({ "text": "Hi", "durationMs": 3000, "acts": [{ "letterIndex": 0, "animationIndex": 0 }] });
         resolve_animation_indexes(&mut body).unwrap();
         assert_eq!(body["acts"][0]["animationId"], "jump");
         assert!(body["acts"][0].get("animationIndex").is_none());
