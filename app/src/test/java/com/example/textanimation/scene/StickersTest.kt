@@ -1,8 +1,10 @@
 package com.example.textanimation.scene
 
+import com.example.textanimation.editor.withFigure
 import com.example.textanimation.spec.StickMove
 import com.example.textanimation.spec.Sticker
 import com.example.textanimation.spec.id
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
@@ -51,5 +53,30 @@ class StickersTest {
         val two = listOf(men[0], men[1])
         assertEquals(1, stickerAt(two, 500f, 500f, W, H))
         assertNull(stickerAt(two, 50f, 50f, W, H))
+    }
+
+    @Test fun everyLetterAnimationMovesTheStickManThenRests() {
+        for (animation in Animation.entries) {
+            val man = men.first().copy(animation = animation.id)
+            val rest = pose(man, 0)
+            fun atRest(time: Long) = pose(man, time).let { now ->
+                now.size == rest.size && now.zip(rest).all { (a, b) -> abs(a - b) < 0.5f }
+            }
+            assertTrue(animation.id, listOf(500L, 900L).any { !atRest(it) })
+            assertTrue(animation.id, atRest(STICKER_PLAY_MS))
+            assertTrue(animation.id, atRest(STICKER_REPEAT_MS))
+        }
+    }
+
+    @Test fun theHeadFollowsTheBody() {
+        val man = men.first().copy(animation = "jump")
+        val rest = stickerFrame(man, 0, W, H).dots.single().centre.y
+        assertTrue(stickerFrame(man, STICKER_PLAY_MS / 2, W, H).dots.single().centre.y < rest - 50)
+    }
+
+    @Test fun aStickManInTheTextTakesItsTurn() {
+        val spec = buildSpec("Hi")!!.withFigure(0, "wave", "jump")
+        fun head(time: Long) = sceneFrame(spec, time, W, H).dots.single().centre.y
+        assertTrue(head(1500) < head(0))
     }
 }

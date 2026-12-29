@@ -12,6 +12,10 @@ import kotlin.math.sin
 
 const val STICKER_LOOP_MS = 1200L
 
+// A letter animation on the canvas: how long it plays, and how often it starts again.
+const val STICKER_PLAY_MS = 2000L
+const val STICKER_REPEAT_MS = 3000L
+
 private const val STROKE = 0.06f
 private const val HEAD = 0.12f
 private const val ARM = 0.17f
@@ -33,8 +37,45 @@ fun stickerAt(stickers: List<Sticker>, x: Float, y: Float, width: Int, height: I
 fun stickerFrame(sticker: Sticker, timeMs: Long, width: Int, height: Int): StickerFrame {
     val side = side(sticker, width, height)
     val centre = Pt((sticker.x * width).toFloat(), (sticker.y * height).toFloat())
+    sticker.animation?.let(Animation::of)?.let { return animated(sticker, it, timeMs, centre, side, width, height) }
     val (lines, head) = stickFigure(sticker.move, timeMs, centre, side, sticker.flipped)
     return StickerFrame(lines.map { Line(it) }, listOf(head), side * STROKE)
+}
+
+/** The canvas stick-man playing a letter [animation], then resting until it starts again. */
+private fun animated(
+    sticker: Sticker,
+    animation: Animation,
+    timeMs: Long,
+    centre: Pt,
+    side: Float,
+    width: Int,
+    height: Int,
+): StickerFrame {
+    val rig = stickRig()
+    val cap = side / FIGURE_SIDE
+    val mirror = if (sticker.flipped) -1f else 1f
+    val actor = Actor(
+        rig = rig,
+        viewCentre = Pt((width / 2f - centre.x) * mirror / cap + rig.width / 2, (height / 2f - centre.y) / cap + 0.5f),
+        viewWidth = width / cap,
+        viewHeight = height / cap,
+    )
+    animation.play(actor, (timeMs % STICKER_REPEAT_MS) / STICKER_PLAY_MS.toFloat())
+    fun pixel(p: Pt) = Pt(centre.x + (p.x - rig.width / 2) * mirror * cap, centre.y + (p.y - 0.5f) * cap)
+    return StickerFrame(
+        actor.lines.map { Line(it.points.map(::pixel), it.weight) },
+        actor.dots.map { Dot(pixel(it.centre), it.radius * cap) },
+        // The body's weight then gives the same stroke as the other moves.
+        side * STROKE / FIGURE_WEIGHT,
+    )
+}
+
+/** The stick-man standing still, as a character the letter animations can move. */
+internal fun stickRig(): Rig {
+    val (lines, head) = stickMan(null, 0f, 0f)
+    fun placed(p: Pt) = Pt(FIGURE_WIDTH / 2 + p.x * FIGURE_SIDE, 0.5f + p.y * FIGURE_SIDE)
+    return Rig(FIGURE_WIDTH, lines.map { it.map(::placed) }, Dot(placed(head), HEAD * FIGURE_SIDE), FIGURE_WEIGHT)
 }
 
 /** The limbs and head of a stick-man filling a square of [side] around [centre]. */
@@ -65,7 +106,7 @@ private class Limb(val upper: Float, val lower: Float) {
 }
 
 /** Limb lines and the head's centre, in a box running from -0.5 to 0.5 with the figure facing right. */
-private fun stickMan(move: StickMove, wave: Float, beat: Float): Pair<List<List<Pt>>, Pt> {
+private fun stickMan(move: StickMove?, wave: Float, beat: Float): Pair<List<List<Pt>>, Pt> {
     var dx = 0f
     var dy = 0f
     var sway = 0f
@@ -75,6 +116,7 @@ private fun stickMan(move: StickMove, wave: Float, beat: Float): Pair<List<List<
     var leftLeg = Limb(105f, 95f)
     var rightLeg = Limb(75f, 85f)
     when (move) {
+        null -> Unit
         StickMove.WAVE -> rightArm = Limb(-30f, -90f + 35f * beat)
         StickMove.DANCE -> {
             dx = 0.06f * wave

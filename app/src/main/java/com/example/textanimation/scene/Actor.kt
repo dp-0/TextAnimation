@@ -3,6 +3,7 @@ package com.example.textanimation.scene
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 
 /** Weight of helper lines (ropes, water, marks) relative to a letter stroke. */
@@ -44,9 +45,11 @@ internal class Nudge(val dx: Float = 0f, val dy: Float = 0f, val degrees: Float 
  * [viewCentre], [viewWidth] and [viewHeight] describe the whole canvas in the same units.
  */
 internal class Actor(rig: Rig, val viewCentre: Pt, val viewWidth: Float, val viewHeight: Float) {
+    private val head = rig.head
+    private val thickness = rig.weight
     private val strokes = rig.strokes.map { if (length(it) > 0.05f) resample(it, 33) else it }
     val width = rig.width
-    val top = strokes.minOf { stroke -> stroke.minOf { it.y } }
+    val top = min(strokes.minOf { stroke -> stroke.minOf { it.y } }, head?.let { it.centre.y - it.radius } ?: Float.MAX_VALUE)
     val foot = strokes.maxOf { stroke -> stroke.maxOf { it.y } }
     val height = max(foot - top, 0.01f)
     val centreX = width / 2
@@ -90,9 +93,16 @@ internal class Actor(rig: Rig, val viewCentre: Pt, val viewWidth: Float, val vie
         }
     }
 
-    /** Draws the letter's own strokes, each point passed through [change]. */
+    /** Draws the letter's own strokes (and head), each point passed through [change]. */
     fun draw(weight: Float = 1f, change: (Pt) -> Pt = { it }) {
-        strokes.forEach { lines += Line(it.map(change), weight) }
+        strokes.forEach { lines += Line(it.map(change), weight * thickness) }
+        head?.let {
+            val centre = change(it.centre)
+            // The head swells and shrinks with the body around it.
+            val across = distance(centre, change(Pt(it.centre.x + it.radius, it.centre.y)))
+            val down = distance(centre, change(Pt(it.centre.x, it.centre.y + it.radius)))
+            dots += Dot(centre, (across + down) / 2)
+        }
     }
 
     fun line(vararg points: Pt, weight: Float = THIN) {

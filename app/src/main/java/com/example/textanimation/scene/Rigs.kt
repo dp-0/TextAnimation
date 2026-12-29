@@ -13,7 +13,14 @@ fun polar(from: Pt, degrees: Float, length: Float): Pt {
 }
 
 /** One of our own characters, as round-ended lines. */
-class Rig(val width: Float, val strokes: List<List<Pt>>)
+class Rig(
+    val width: Float,
+    val strokes: List<List<Pt>>,
+    /** A filled head that follows the strokes, for the stick-man. */
+    val head: Dot? = null,
+    /** Stroke thickness beside a letter's. */
+    val weight: Float = 1f,
+)
 
 /*
  * Each glyph is: character, width, then at most four strokes separated by ';'.

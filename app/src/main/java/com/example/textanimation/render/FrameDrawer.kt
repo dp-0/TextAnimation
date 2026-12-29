@@ -52,8 +52,8 @@ fun drawSticker(canvas: Canvas, sticker: Sticker, timeMs: Long, width: Int, heig
     paint.style = Paint.Style.STROKE
     paint.strokeCap = Paint.Cap.ROUND
     paint.strokeJoin = Paint.Join.ROUND
-    paint.strokeWidth = frame.stroke
     for (line in frame.lines) {
+        paint.strokeWidth = frame.stroke * line.weight
         val path = Path()
         line.points.forEachIndexed { i, p -> if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y) }
         canvas.drawPath(path, paint)

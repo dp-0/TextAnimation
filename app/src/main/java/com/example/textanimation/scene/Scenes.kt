@@ -21,9 +21,9 @@ private const val MOVE_MS = 2000L
 private const val MAX_MOVE_SHARE = 0.6f
 private const val CURSOR_WEIGHT = 0.5f
 // A stick-man standing in for a character: its slot and height in cap heights, and its stroke beside a letter's.
-private const val FIGURE_WIDTH = 0.8f
-private const val FIGURE_SIDE = 1.06f
-private const val FIGURE_WEIGHT = 0.6f
+internal const val FIGURE_WIDTH = 0.8f
+internal const val FIGURE_SIDE = 1.06f
+internal const val FIGURE_WEIGHT = 0.6f
 
 /** Characters phone keyboards type that mean one we have drawn. */
 private val SAME_AS = mapOf("’" to "'", "‘" to "'", "“" to "\"", "”" to "\"", "…" to "...", "–" to "-", "—" to "-")
@@ -169,12 +169,17 @@ private class TextLayout(val cap: Float, val originX: Float, val originY: Float,
 
 private fun layout(spec: AnimationSpec, width: Int, height: Int): TextLayout {
     val plain = wordsOf(spec.text)
-    val replaced = spec.figures.map { it.letterIndex }.toSet()
+    val replaced = spec.figures.associateBy { it.letterIndex }
     val starts = startsOf(plain.map { it.length })
     // A replaced character keeps a place wide enough for the stick-man, whatever the letter was.
     val words = plain.mapIndexed { w, word ->
         word.mapIndexed { i, letter ->
-            if (starts[w] + i in replaced) Rig(FIGURE_WIDTH, emptyList()) else requireNotNull(rigFor(letter.toString()))
+            val figure = replaced[starts[w] + i]
+            when {
+                figure == null -> requireNotNull(rigFor(letter.toString()))
+                figure.animation == null -> Rig(FIGURE_WIDTH, emptyList())
+                else -> stickRig()
+            }
         }
     }
 
@@ -239,22 +244,23 @@ private fun shotFrame(spec: AnimationSpec, timeMs: Long, width: Int, height: Int
     var shown = spec.text.length
     var typing = false
     val turns: List<Pair<Act, Float>>
+    val acts = spec.turns()
     if (spec.typewriter) {
         // Each letter starts as the typing reaches it and moves while the typing carries on.
         val move = minOf(MOVE_MS.toFloat(), spec.durationMs * MAX_MOVE_SHARE)
         val typed = (timeMs / (spec.durationMs - move)).coerceIn(0f, 1f)
         shown = ceil(typed * spec.text.length).toInt()
         typing = typed < 1f
-        turns = spec.acts.filter { it.letterIndex < shown }.map { act ->
+        turns = acts.filter { it.letterIndex < shown }.map { act ->
             val start = (spec.durationMs - move) * act.letterIndex / spec.text.length
             act to ((timeMs - start) / move).coerceIn(0f, 1f)
         }
     } else {
         // One letter at a time, each in an equal share of the clip.
-        val slot = spec.durationMs.toFloat() / spec.acts.size.coerceAtLeast(1)
-        val active = (timeMs / slot).toInt().coerceIn(0, (spec.acts.size - 1).coerceAtLeast(0))
+        val slot = spec.durationMs.toFloat() / acts.size.coerceAtLeast(1)
+        val active = (timeMs / slot).toInt().coerceIn(0, (acts.size - 1).coerceAtLeast(0))
         val part = ((timeMs - active * slot) / slot).coerceIn(0f, 1f)
-        turns = listOfNotNull(spec.acts.getOrNull(active)?.let { it to part })
+        turns = listOfNotNull(acts.getOrNull(active)?.let { it to part })
     }
 
     val moving = turns.map { (act, progress) ->
@@ -298,7 +304,7 @@ private fun shotFrame(spec: AnimationSpec, timeMs: Long, width: Int, height: Int
             val nudge = moving.firstOrNull { it.word == j && it.index == i - 1 }?.actor?.next ?: Nudge()
             val dx = pushed(position, x, y) + nudge.dx
             val figure = spec.figures.firstOrNull { it.letterIndex == position }
-            if (figure != null) {
+            if (figure != null && figure.animation == null) {
                 val centre = Pt(x + rig.width / 2 + dx, y + 0.5f + nudge.dy)
                 val (limbs, head) = stickFigure(figure.move, timeMs, centre, FIGURE_SIDE)
                 limbs.forEach { limb -> lines += Line(limb.map { pixel(it.x, it.y) }, FIGURE_WEIGHT) }
@@ -307,7 +313,8 @@ private fun shotFrame(spec: AnimationSpec, timeMs: Long, width: Int, height: Int
             }
             val still = Actor(rig, Pt(0f, 0f), 0f, 0f)
             still.draw(change = still.transform(dx = dx, dy = nudge.dy, degrees = nudge.degrees))
-            still.lines.forEach { line -> lines += Line(line.points.map { pixel(x + it.x, y + it.y) }) }
+            still.lines.forEach { line -> lines += Line(line.points.map { pixel(x + it.x, y + it.y) }, line.weight) }
+            still.dots.forEach { dots += Dot(pixel(x + it.centre.x, y + it.centre.y), it.radius * cap) }
         }
     }
     if (typing) lines += cursor(text, shown)
