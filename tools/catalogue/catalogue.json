@@ -1,0 +1,756 @@
+{
+  "characters": [
+    {
+      "char": "A",
+      "width": 0.7,
+      "strokes": 2
+    },
+    {
+      "char": "B",
+      "width": 0.55,
+      "strokes": 3
+    },
+    {
+      "char": "C",
+      "width": 0.72,
+      "strokes": 1
+    },
+    {
+      "char": "D",
+      "width": 0.66,
+      "strokes": 2
+    },
+    {
+      "char": "E",
+      "width": 0.52,
+      "strokes": 4
+    },
+    {
+      "char": "F",
+      "width": 0.5,
+      "strokes": 3
+    },
+    {
+      "char": "G",
+      "width": 0.8,
+      "strokes": 1
+    },
+    {
+      "char": "H",
+      "width": 0.6,
+      "strokes": 3
+    },
+    {
+      "char": "I",
+      "width": 0.0,
+      "strokes": 1
+    },
+    {
+      "char": "J",
+      "width": 0.45,
+      "strokes": 1
+    },
+    {
+      "char": "K",
+      "width": 0.62,
+      "strokes": 3
+    },
+    {
+      "char": "L",
+      "width": 0.5,
+      "strokes": 1
+    },
+    {
+      "char": "M",
+      "width": 0.8,
+      "strokes": 1
+    },
+    {
+      "char": "N",
+      "width": 0.64,
+      "strokes": 1
+    },
+    {
+      "char": "O",
+      "width": 0.9,
+      "strokes": 1
+    },
+    {
+      "char": "P",
+      "width": 0.55,
+      "strokes": 2
+    },
+    {
+      "char": "Q",
+      "width": 0.9,
+      "strokes": 2
+    },
+    {
+      "char": "R",
+      "width": 0.58,
+      "strokes": 3
+    },
+    {
+      "char": "S",
+      "width": 0.56,
+      "strokes": 1
+    },
+    {
+      "char": "T",
+      "width": 0.64,
+      "strokes": 2
+    },
+    {
+      "char": "U",
+      "width": 0.62,
+      "strokes": 1
+    },
+    {
+      "char": "V",
+      "width": 0.68,
+      "strokes": 1
+    },
+    {
+      "char": "W",
+      "width": 1.0,
+      "strokes": 1
+    },
+    {
+      "char": "X",
+      "width": 0.62,
+      "strokes": 2
+    },
+    {
+      "char": "Y",
+      "width": 0.66,
+      "strokes": 2
+    },
+    {
+      "char": "Z",
+      "width": 0.6,
+      "strokes": 1
+    },
+    {
+      "char": "a",
+      "width": 0.52,
+      "strokes": 2
+    },
+    {
+      "char": "b",
+      "width": 0.54,
+      "strokes": 2
+    },
+    {
+      "char": "c",
+      "width": 0.48,
+      "strokes": 1
+    },
+    {
+      "char": "d",
+      "width": 0.54,
+      "strokes": 2
+    },
+    {
+      "char": "e",
+      "width": 0.54,
+      "strokes": 1
+    },
+    {
+      "char": "f",
+      "width": 0.36,
+      "strokes": 2
+    },
+    {
+      "char": "g",
+      "width": 0.52,
+      "strokes": 2
+    },
+    {
+      "char": "h",
+      "width": 0.5,
+      "strokes": 2
+    },
+    {
+      "char": "i",
+      "width": 0.0,
+      "strokes": 2
+    },
+    {
+      "char": "j",
+      "width": 0.24,
+      "strokes": 2
+    },
+    {
+      "char": "k",
+      "width": 0.46,
+      "strokes": 3
+    },
+    {
+      "char": "l",
+      "width": 0.0,
+      "strokes": 1
+    },
+    {
+      "char": "m",
+      "width": 0.8,
+      "strokes": 3
+    },
+    {
+      "char": "n",
+      "width": 0.5,
+      "strokes": 2
+    },
+    {
+      "char": "o",
+      "width": 0.56,
+      "strokes": 1
+    },
+    {
+      "char": "p",
+      "width": 0.54,
+      "strokes": 2
+    },
+    {
+      "char": "q",
+      "width": 0.54,
+      "strokes": 2
+    },
+    {
+      "char": "r",
+      "width": 0.36,
+      "strokes": 2
+    },
+    {
+      "char": "s",
+      "width": 0.42,
+      "strokes": 1
+    },
+    {
+      "char": "t",
+      "width": 0.36,
+      "strokes": 2
+    },
+    {
+      "char": "u",
+      "width": 0.5,
+      "strokes": 2
+    },
+    {
+      "char": "v",
+      "width": 0.52,
+      "strokes": 1
+    },
+    {
+      "char": "w",
+      "width": 0.8,
+      "strokes": 1
+    },
+    {
+      "char": "x",
+      "width": 0.5,
+      "strokes": 2
+    },
+    {
+      "char": "y",
+      "width": 0.52,
+      "strokes": 2
+    },
+    {
+      "char": "z",
+      "width": 0.46,
+      "strokes": 1
+    },
+    {
+      "char": "0",
+      "width": 0.6,
+      "strokes": 1
+    },
+    {
+      "char": "1",
+      "width": 0.3,
+      "strokes": 1
+    },
+    {
+      "char": "2",
+      "width": 0.55,
+      "strokes": 1
+    },
+    {
+      "char": "3",
+      "width": 0.52,
+      "strokes": 1
+    },
+    {
+      "char": "4",
+      "width": 0.62,
+      "strokes": 1
+    },
+    {
+      "char": "5",
+      "width": 0.54,
+      "strokes": 1
+    },
+    {
+      "char": "6",
+      "width": 0.56,
+      "strokes": 2
+    },
+    {
+      "char": "7",
+      "width": 0.55,
+      "strokes": 1
+    },
+    {
+      "char": "8",
+      "width": 0.56,
+      "strokes": 2
+    },
+    {
+      "char": "9",
+      "width": 0.56,
+      "strokes": 2
+    },
+    {
+      "char": "!",
+      "width": 0.0,
+      "strokes": 2
+    },
+    {
+      "char": "?",
+      "width": 0.48,
+      "strokes": 2
+    },
+    {
+      "char": ".",
+      "width": 0.0,
+      "strokes": 1
+    },
+    {
+      "char": ",",
+      "width": 0.08,
+      "strokes": 1
+    },
+    {
+      "char": "'",
+      "width": 0.0,
+      "strokes": 1
+    },
+    {
+      "char": "-",
+      "width": 0.34,
+      "strokes": 1
+    },
+    {
+      "char": "\"",
+      "width": 0.2,
+      "strokes": 2
+    },
+    {
+      "char": ":",
+      "width": 0.0,
+      "strokes": 2
+    },
+    {
+      "char": ";",
+      "width": 0.08,
+      "strokes": 2
+    },
+    {
+      "char": "(",
+      "width": 0.22,
+      "strokes": 1
+    },
+    {
+      "char": ")",
+      "width": 0.22,
+      "strokes": 1
+    }
+  ],
+  "stickManMoves": [
+    {
+      "id": "wave",
+      "title": "Wave"
+    },
+    {
+      "id": "dance",
+      "title": "Dance"
+    },
+    {
+      "id": "run",
+      "title": "Run"
+    },
+    {
+      "id": "jump",
+      "title": "Jump"
+    },
+    {
+      "id": "point",
+      "title": "Point"
+    },
+    {
+      "id": "clap",
+      "title": "Clap"
+    },
+    {
+      "id": "sit",
+      "title": "Sit"
+    }
+  ],
+  "animations": [
+    {
+      "id": "jump",
+      "title": "Jump",
+      "words": [
+        "jump",
+        "jumps",
+        "jumping",
+        "hop"
+      ],
+      "looks": "crouches and hops high"
+    },
+    {
+      "id": "swing",
+      "title": "Swing",
+      "words": [
+        "swing",
+        "swings",
+        "swinging"
+      ],
+      "looks": "hangs from its top and swings"
+    },
+    {
+      "id": "spin",
+      "title": "Spin",
+      "words": [
+        "spin",
+        "spins",
+        "spinning",
+        "turn"
+      ],
+      "looks": "turns full circles in place"
+    },
+    {
+      "id": "zoom",
+      "title": "Big spin",
+      "words": [
+        "big",
+        "zoom",
+        "huge"
+      ],
+      "looks": "spins while growing to fill the screen"
+    },
+    {
+      "id": "flip",
+      "title": "Flip",
+      "words": [
+        "flip",
+        "flips",
+        "flipping"
+      ],
+      "looks": "flips over"
+    },
+    {
+      "id": "roll",
+      "title": "Roll",
+      "words": [
+        "roll",
+        "rolls",
+        "rolling"
+      ],
+      "looks": "rolls away and back"
+    },
+    {
+      "id": "bounce",
+      "title": "Bounce",
+      "words": [
+        "bounce",
+        "bounces",
+        "bouncing"
+      ],
+      "looks": "drops and bounces"
+    },
+    {
+      "id": "stretch",
+      "title": "Stretch",
+      "words": [
+        "stretch",
+        "grow",
+        "tall"
+      ],
+      "looks": "grows very tall"
+    },
+    {
+      "id": "wide",
+      "title": "Widen",
+      "words": [
+        "wide",
+        "fat"
+      ],
+      "looks": "grows very wide"
+    },
+    {
+      "id": "puff",
+      "title": "Puff up",
+      "words": [
+        "puff",
+        "loud",
+        "volume"
+      ],
+      "looks": "swells up, loud"
+    },
+    {
+      "id": "slim",
+      "title": "Slim",
+      "words": [
+        "slim",
+        "thin"
+      ],
+      "looks": "squeezes thin"
+    },
+    {
+      "id": "shake",
+      "title": "Shake",
+      "words": [
+        "shake",
+        "shaking",
+        "shiver"
+      ],
+      "looks": "trembles"
+    },
+    {
+      "id": "wave",
+      "title": "Ripple",
+      "words": [
+        "ripple",
+        "wave",
+        "sea"
+      ],
+      "looks": "ripples like water"
+    },
+    {
+      "id": "slither",
+      "title": "Slither",
+      "words": [
+        "slither",
+        "snake"
+      ],
+      "looks": "slides along like a snake"
+    },
+    {
+      "id": "chomp",
+      "title": "Chomp",
+      "words": [
+        "chomp",
+        "eat",
+        "bite"
+      ],
+      "looks": "opens and bites"
+    },
+    {
+      "id": "split",
+      "title": "Legs split",
+      "words": [
+        "split",
+        "legs"
+      ],
+      "looks": "grows legs that slide into a split"
+    },
+    {
+      "id": "walk",
+      "title": "Walk",
+      "words": [
+        "walk",
+        "walks",
+        "walking",
+        "run",
+        "running"
+      ],
+      "looks": "grows legs and walks"
+    },
+    {
+      "id": "kick",
+      "title": "Kick",
+      "words": [
+        "kick",
+        "kicks",
+        "kicked",
+        "kicking"
+      ],
+      "looks": "grows a leg and kicks the next letter"
+    },
+    {
+      "id": "hello",
+      "title": "Wave hello",
+      "words": [
+        "hello",
+        "hi",
+        "bye"
+      ],
+      "looks": "grows an arm and waves"
+    },
+    {
+      "id": "cheer",
+      "title": "Cheer",
+      "words": [
+        "cheer",
+        "yay",
+        "win"
+      ],
+      "looks": "grows arms and cheers"
+    },
+    {
+      "id": "fly",
+      "title": "Fly",
+      "words": [
+        "fly",
+        "flies",
+        "flying",
+        "bird"
+      ],
+      "looks": "flaps and flies around"
+    },
+    {
+      "id": "helicopter",
+      "title": "Helicopter",
+      "words": [
+        "helicopter",
+        "lift"
+      ],
+      "looks": "a rotor lifts it off"
+    },
+    {
+      "id": "sleep",
+      "title": "Sleep",
+      "words": [
+        "sleep",
+        "sleeping",
+        "nap",
+        "wait"
+      ],
+      "looks": "tips over and snoozes"
+    },
+    {
+      "id": "fall",
+      "title": "Fall",
+      "words": [
+        "fall",
+        "falls",
+        "falling",
+        "die",
+        "kill",
+        "killed"
+      ],
+      "looks": "wobbles and falls down"
+    },
+    {
+      "id": "dive",
+      "title": "Dive",
+      "words": [
+        "dive",
+        "dives",
+        "diving",
+        "swim"
+      ],
+      "looks": "dives into water and surfaces"
+    },
+    {
+      "id": "slide",
+      "title": "Slide",
+      "words": [
+        "slide",
+        "slides",
+        "sliding"
+      ],
+      "looks": "rides a slide into place"
+    },
+    {
+      "id": "skip",
+      "title": "Skip rope",
+      "words": [
+        "skip",
+        "skips",
+        "skipping"
+      ],
+      "looks": "skips rope"
+    }
+  ],
+  "styleFields": [
+    {
+      "name": "sizeFraction",
+      "type": "Double",
+      "default": 0.12
+    },
+    {
+      "name": "color",
+      "type": "String",
+      "default": "#000000"
+    },
+    {
+      "name": "background",
+      "type": "String",
+      "default": "#FAFAFA"
+    },
+    {
+      "name": "positionX",
+      "type": "Double",
+      "default": 0.5
+    },
+    {
+      "name": "positionY",
+      "type": "Double",
+      "default": 0.5
+    },
+    {
+      "name": "zoom",
+      "type": "Double",
+      "default": 1.0
+    },
+    {
+      "name": "backgroundImage",
+      "type": "String?",
+      "default": null
+    }
+  ],
+  "specFields": [
+    {
+      "name": "text",
+      "type": "String",
+      "default": null
+    },
+    {
+      "name": "acts",
+      "type": "List<Act>",
+      "default": null
+    },
+    {
+      "name": "durationMs",
+      "type": "Long",
+      "default": null
+    },
+    {
+      "name": "style",
+      "type": "TextStyle",
+      "default": "TextStyle()"
+    },
+    {
+      "name": "scenes",
+      "type": "List<Scene>",
+      "default": "emptyList()"
+    },
+    {
+      "name": "typewriter",
+      "type": "Boolean",
+      "default": false
+    },
+    {
+      "name": "stickers",
+      "type": "List<Sticker>",
+      "default": "emptyList()"
+    },
+    {
+      "name": "figures",
+      "type": "List<Figure>",
+      "default": "emptyList()"
+    }
+  ]
+}
