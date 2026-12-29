@@ -34,7 +34,8 @@ These came from the owner. Do not undo them without asking.
   "action scenes" were tried and rejected.
 - Letters are our own stroke drawings. **No downloadable fonts**: they cannot bend. Only English letters,
   digits and basic punctuation can be drawn.
-- No emoji stickers. The stick-man can stand on the canvas or replace any character.
+- No emoji stickers. The stick-man can stand on the canvas or replace any character, and can play any letter animation
+  as well as its own moves.
 - A sentence stays whole on screen. It splits into parts only at `. , ! ? ; :` or a new line.
 - Typewriter is a setting, on by default.
 - No "offline only" setting.

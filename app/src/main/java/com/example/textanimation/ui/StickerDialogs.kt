@@ -87,13 +87,22 @@ fun StickerDialog(sticker: Sticker, onChange: (Sticker) -> Unit, onDelete: () ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         row.forEach { move ->
                             FilterChip(
-                                selected = sticker.move == move.id,
-                                onClick = { onChange(sticker.copy(move = move.id)) },
+                                selected = sticker.animation == null && sticker.move == move.id,
+                                onClick = { onChange(sticker.copy(move = move.id, animation = null)) },
                                 label = { Text(move.title) },
                             )
                         }
                     }
                 }
+                Text("Or animate it like a letter")
+                AnimationTiles(
+                    character = 'o',
+                    current = sticker.animation,
+                    onPick = { onChange(sticker.copy(animation = it)) },
+                    // Takes what room is left, so the buttons below stay on screen.
+                    modifier = Modifier.weight(1f, fill = false),
+                    stickMan = true,
+                )
                 TextButton(onClick = { onChange(sticker.copy(flipped = !sticker.flipped)) }) { Text("Face the other way") }
                 TextButton(onClick = onDelete) { Text("Delete", color = MaterialTheme.colorScheme.error) }
             }

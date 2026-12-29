@@ -37,7 +37,7 @@ fun stickerAt(stickers: List<Sticker>, x: Float, y: Float, width: Int, height: I
 fun stickerFrame(sticker: Sticker, timeMs: Long, width: Int, height: Int): StickerFrame {
     val side = side(sticker, width, height)
     val centre = Pt((sticker.x * width).toFloat(), (sticker.y * height).toFloat())
-    sticker.animation?.let(Animation::of)?.let { return animated(sticker, it, timeMs, centre, side, width, height) }
+    sticker.animation?.let { Animation.of(it) }?.let { return animated(sticker, it, timeMs, centre, side, width, height) }
     val (lines, head) = stickFigure(sticker.move, timeMs, centre, side, sticker.flipped)
     return StickerFrame(lines.map { Line(it) }, listOf(head), side * STROKE)
 }

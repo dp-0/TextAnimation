@@ -23,26 +23,40 @@ import com.example.textanimation.scene.Animation
 import com.example.textanimation.settings.ClipSize
 import com.example.textanimation.spec.Act
 import com.example.textanimation.spec.AnimationSpec
+import com.example.textanimation.spec.Figure
+import com.example.textanimation.spec.StickMove
 import com.example.textanimation.spec.TextStyle
+import com.example.textanimation.spec.id
 
-/** One character playing [animation], drawn in the theme's text color with no background of its own. */
+/**
+ * One character playing [animation], drawn in the theme's text color with no background of its own. With
+ * [stickMan] the stick-man plays it in the character's place.
+ */
 @Composable
-fun CharacterPreview(character: Char, animation: Animation) {
+fun CharacterPreview(character: Char, animation: Animation, stickMan: Boolean = false) {
     val ink = "#%06X".format(MaterialTheme.colorScheme.onSurface.toArgb() and 0xFFFFFF)
     // Low enough that jumps stay in view.
-    val spec = remember(character, animation, ink) {
+    val spec = remember(character, animation, stickMan, ink) {
         val style = TextStyle(sizeFraction = 0.2, color = ink, positionY = 0.6)
-        AnimationSpec(character.toString(), listOf(Act(0, animation.id)), 3000, style)
+        val plain = AnimationSpec(character.toString(), listOf(Act(0, animation.id)), 3000, style)
+        if (!stickMan) plain
+        else plain.copy(acts = emptyList(), figures = listOf(Figure(0, StickMove.WAVE.id, animation.id)))
     }
     Preview(spec, ClipSize.SQUARE, Modifier.fillMaxWidth(), background = false)
 }
 
 /** The whole library played by [character]. [current] is outlined; [onPick] makes the tiles tappable. */
 @Composable
-fun AnimationTiles(character: Char, current: String?, onPick: ((String) -> Unit)? = null) {
+fun AnimationTiles(
+    character: Char,
+    current: String?,
+    onPick: ((String) -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    stickMan: Boolean = false,
+) {
     LazyVerticalGrid(
         columns = GridCells.Fixed(3),
-        modifier = Modifier.heightIn(max = 360.dp),
+        modifier = modifier.heightIn(max = 360.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -50,7 +64,7 @@ fun AnimationTiles(character: Char, current: String?, onPick: ((String) -> Unit)
             val tap = if (onPick == null) Modifier else Modifier.clickable { onPick(animation.id) }
             val outline = if (animation.id == current) MaterialTheme.colorScheme.primary else Color.Transparent
             Column(tap.border(3.dp, outline).padding(3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                CharacterPreview(character, animation)
+                CharacterPreview(character, animation, stickMan)
                 Text(animation.title, style = MaterialTheme.typography.labelSmall, maxLines = 1)
             }
         }

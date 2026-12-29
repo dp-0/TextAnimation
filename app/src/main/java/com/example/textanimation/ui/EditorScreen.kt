@@ -271,7 +271,7 @@ fun EditorScreen(model: EditorViewModel) {
             spec = spec,
             index = index,
             onPick = { model.edit(spec.withAct(index, it)) },
-            onFigure = { model.edit(spec.withFigure(index, it)) },
+            onFigure = { move, animation -> model.edit(spec.withFigure(index, move, animation)) },
             onDismiss = { tapped = null },
         )
     }
