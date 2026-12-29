@@ -183,8 +183,7 @@ pub fn openapi() -> Value {
                     "summary": "Download the finished MP4 or GIF",
                     "parameters": [
                         { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
-                        { "name": "result", "in": "query", "required": false, "schema": { "type": "string", "enum": ["content", "url"], "default": "content" }, "description": "url returns JSON {\"url\": ...} with a public link instead of the file." },
-                        { "name": "Accept", "in": "header", "required": false, "schema": { "type": "string", "enum": ["video/mp4", "image/gif", "video/gif"] }, "description": "Needed for the file only. Must allow the job's file type, else 406. Not checked when result=url." }
+                        { "name": "result", "in": "query", "required": false, "schema": { "type": "string", "enum": ["content", "url"], "default": "content" }, "description": "url returns JSON {\"url\": ...} with a public link instead of the file." }
                     ],
                     "responses": {
                         "200": { "description": "The video file, or JSON {url} when result=url.", "content": { "video/mp4": { "schema": { "type": "string", "format": "binary" } }, "image/gif": { "schema": { "type": "string", "format": "binary" } } } },
