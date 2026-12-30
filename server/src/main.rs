@@ -3,11 +3,10 @@ mod jobs;
 mod render;
 mod scene;
 mod spec;
-mod uploads;
 
 use axum::{
     Json, Router,
-    extract::{DefaultBodyLimit, Multipart, Path, Query, State},
+    extract::{Path, Query, State},
     http::{HeaderMap, HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
     routing::{get, post},
@@ -183,9 +182,8 @@ async fn main() {
         .route("/", get(get_docs_page))
         .route("/openapi.json", get(get_openapi))
         .route("/catalogue", get(get_catalogue))
-        .route("/uploads", post(post_upload).layer(DefaultBodyLimit::max(uploads::VIDEO_LIMIT + 1024)))
         .route("/llms.txt", get(get_llms_txt))
-        .route("/jobs", post(post_job).layer(DefaultBodyLimit::max(JOB_BODY_LIMIT)))
+        .route("/jobs", post(post_job))
         .route("/jobs/{id}", get(get_job))
         .route("/jobs/{id}/video", get(get_video))
         .route("/files/{name}", get(get_file))
@@ -229,17 +227,11 @@ async fn post_job(State(state): State<AppState>, headers: HeaderMap, Json(mut bo
     if let Err(message) = resolve_animation_indexes(&mut body) {
         return error(StatusCode::BAD_REQUEST, &message);
     }
-    if let Err(message) = store_inline_background(&mut body, state.store.uploads_dir()) {
-        return error(StatusCode::BAD_REQUEST, &message);
-    }
     let mut spec: spec::Spec = match serde_json::from_value(body) {
         Ok(spec) => spec,
         Err(e) => return error(StatusCode::BAD_REQUEST, &format!("invalid spec: {e}")),
     };
     if let Err(message) = spec::check(&mut spec) {
-        return error(StatusCode::BAD_REQUEST, &message);
-    }
-    if let Err(message) = check_background(&mut spec, state.store.uploads_dir()) {
         return error(StatusCode::BAD_REQUEST, &message);
     }
     let id = match state.store.create(&spec) {
@@ -404,6 +396,10 @@ fn with_usage(mut catalogue: Value) -> Value {
             }
         }
     }
+    // The generated catalogue lists the app's picture background, which the server does not take.
+    if let Some(fields) = catalogue["styleFields"].as_array_mut() {
+        fields.retain(|field| field["name"] != "backgroundImage");
+    }
     catalogue["usage"] = json!({
         "rules": [
             "Every character can use every animation, so any animation id works on any character.",
@@ -485,6 +481,12 @@ mod tests {
     }
 
     #[test]
+    fn with_usage_hides_the_picture_background() {
+        let raw = json!({ "styleFields": [{ "name": "color" }, { "name": "backgroundImage" }] });
+        assert_eq!(with_usage(raw)["styleFields"], json!([{ "name": "color" }]));
+    }
+
+    #[test]
     fn static_body_supports_gzip_and_etag() {
         let payload = "hello world ".repeat(50).into_bytes();
         let body = StaticBody::new(payload.clone(), "text/plain", "public, max-age=86400");
@@ -517,93 +519,6 @@ mod tests {
     }
 }
 
-/// Checks that an uploaded background exists and fits, and takes a video's length when none was given.
-fn check_background(spec: &mut spec::Spec, uploads: &PathBuf) -> Result<(), String> {
-    let Some(background) = spec.background.clone() else {
-        return Ok(());
-    };
-    let (id, wanted) = match &background {
-        spec::Background::Image { id } => (id, uploads::Kind::Image),
-        spec::Background::Video { id } => (id, uploads::Kind::Video),
-        _ => return Ok(()),
-    };
-    let path = jobs::find_upload(uploads, id).ok_or("no uploaded background with that id")?;
-    let extension = path.extension().and_then(|e| e.to_str()).unwrap_or("");
-    if uploads::kind_of_extension(extension) != Some(wanted) {
-        return Err(format!("that upload is not a {}", wanted.name()));
-    }
-    if wanted == uploads::Kind::Video {
-        let info = render::probe(&path)?;
-        if info.duration_ms > spec::MAX_CLIP_MS {
-            return Err(format!("the background video is longer than {} seconds", spec::MAX_CLIP_MS / 1000));
-        }
-        if spec.duration_ms == 0 {
-            spec.duration_ms = info.duration_ms;
-        }
-    }
-    Ok(())
-}
-
-async fn post_upload(State(state): State<AppState>, headers: HeaderMap, mut multipart: Multipart) -> Response {
-    if !authorized(&headers, &state.api_key) {
-        return unauthorized();
-    }
-    let field = match multipart.next_field().await {
-        Ok(Some(field)) => field,
-        _ => return error(StatusCode::BAD_REQUEST, "send the file in a form field"),
-    };
-    let bytes = match field.bytes().await {
-        Ok(bytes) => bytes,
-        Err(_) => return error(StatusCode::BAD_REQUEST, "the upload could not be read"),
-    };
-    let Some((kind, extension)) = uploads::sniff(&bytes) else {
-        return error(StatusCode::UNSUPPORTED_MEDIA_TYPE, "use a PNG, JPEG or WebP picture, or an MP4 or WebM video");
-    };
-    let limit = if kind == uploads::Kind::Image { uploads::IMAGE_LIMIT } else { uploads::VIDEO_LIMIT };
-    if bytes.len() > limit {
-        return error(StatusCode::PAYLOAD_TOO_LARGE, "the file is too large");
-    }
-    let id = uuid::Uuid::new_v4().to_string();
-    let path = state.store.uploads_dir().join(format!("{id}.{extension}"));
-    if tokio::fs::write(&path, &bytes).await.is_err() {
-        return error(StatusCode::INTERNAL_SERVER_ERROR, "could not save the upload");
-    }
-    (StatusCode::CREATED, Json(json!({ "id": id, "kind": kind.name() }))).into_response()
-}
-
 async fn get_llms_txt(State(state): State<AppState>, headers: HeaderMap) -> Response {
     state.llms_txt.respond(&headers)
-}
-
-/// A job body can carry a picture or video inline, base64 in a data URL, so it may be large.
-const JOB_BODY_LIMIT: usize = 140 * 1024 * 1024;
-
-/// Turns an inline background ({"type": "image" | "video", "data": "data:<type>;base64,..."}) into a stored
-/// upload, and rewrites the background to refer to it by id. Everything after this works as for an upload id.
-fn store_inline_background(body: &mut Value, uploads: &PathBuf) -> Result<(), String> {
-    use base64::Engine;
-    let Some(background) = body.get_mut("background").and_then(Value::as_object_mut) else {
-        return Ok(());
-    };
-    let Some(data) = background.get("data").and_then(Value::as_str).map(str::to_string) else {
-        return Ok(());
-    };
-    let wanted = background.get("type").and_then(Value::as_str).unwrap_or("");
-    let encoded = data.split_once(",").map(|(_, rest)| rest).unwrap_or(&data);
-    let bytes = base64::engine::general_purpose::STANDARD
-        .decode(encoded.trim())
-        .map_err(|_| "the background data is not valid base64".to_string())?;
-    let (kind, extension) = uploads::sniff(&bytes).ok_or("the background data is not a PNG, JPEG, WebP, MP4 or WebM file")?;
-    if kind.name() != wanted {
-        return Err(format!("the background type is {wanted} but the data is a {}", kind.name()));
-    }
-    let limit = if kind == uploads::Kind::Image { uploads::IMAGE_LIMIT } else { uploads::VIDEO_LIMIT };
-    if bytes.len() > limit {
-        return Err("the background file is too large".into());
-    }
-    let id = uuid::Uuid::new_v4().to_string();
-    std::fs::write(uploads.join(format!("{id}.{extension}")), &bytes).map_err(|_| "could not save the background".to_string())?;
-    background.remove("data");
-    background.insert("id".into(), json!(id));
-    Ok(())
 }

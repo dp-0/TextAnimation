@@ -41,10 +41,6 @@ pub enum Background {
     Color { value: String },
     /// Transparent: the output is a WebM with an alpha channel, to lay over other video.
     None,
-    /// An uploaded picture (see POST /uploads), scaled to cover the frame.
-    Image { id: String },
-    /// An uploaded video (see POST /uploads). The output takes its length and size.
-    Video { id: String },
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -111,7 +107,7 @@ pub struct Spec {
     pub text: String,
     #[serde(default)]
     pub acts: Vec<Act>,
-    /// Length of the clip. Optional for a video background (its length is used) or a timeline (the last segment ends it).
+    /// Length of the clip. Optional with a timeline (the last segment ends it).
     #[serde(default)]
     pub duration_ms: i64,
     #[serde(default)]
@@ -128,10 +124,10 @@ pub struct Spec {
     pub timeline: Vec<Segment>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub background: Option<Background>,
-    /// Output size for text and colour or picture backgrounds: "square" (default), "portrait" or "landscape".
+    /// Output size: "square" (default), "portrait" or "landscape".
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size: Option<String>,
-    /// "mp4" (default), "gif" or "webm". A transparent background needs "webm".
+    /// "mp4", "gif" or "webm". Defaults to "webm" for a transparent background, which needs it, and "mp4" otherwise.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub format: Option<String>,
 }
@@ -211,12 +207,11 @@ pub fn check(spec: &mut Spec) -> Result<(), String> {
         if matches!(spec.format.as_deref(), Some("mp4") | Some("gif")) {
             return Err("a transparent background needs format webm".into());
         }
+        spec.format = Some("webm".into());
     }
     if spec.timeline.is_empty() {
         check_text(&mut spec.text, &spec.acts, "text")?;
-        // A video background gives its own length when durationMs is left out.
-        let from_video = matches!(spec.background, Some(Background::Video { .. })) && spec.duration_ms == 0;
-        if !from_video && (spec.duration_ms < 1 || spec.duration_ms > MAX_CLIP_MS) {
+        if spec.duration_ms < 1 || spec.duration_ms > MAX_CLIP_MS {
             return Err(format!("durationMs must be 1 to {MAX_CLIP_MS}"));
         }
     } else {
@@ -254,6 +249,9 @@ pub fn check(spec: &mut Spec) -> Result<(), String> {
     for figure in &spec.figures {
         if figure.letter_index >= length {
             return Err(format!("figure letterIndex {} is outside the text", figure.letter_index));
+        }
+        if spec.text.chars().nth(figure.letter_index).is_some_and(char::is_whitespace) {
+            return Err(format!("figure letterIndex {} points at a space; choose a letter position", figure.letter_index));
         }
         check_move_or_animation(&figure.move_id, figure.animation.as_deref())?;
     }
@@ -326,6 +324,43 @@ mod tests {
 
     fn act(index: usize) -> Act {
         Act { letter_index: index, animation_id: Some("jump".into()) }
+    }
+
+    fn spec_from(json: serde_json::Value) -> Spec {
+        serde_json::from_value(json).unwrap()
+    }
+
+    #[test]
+    fn a_transparent_background_defaults_to_webm() {
+        let mut spec = spec_from(serde_json::json!({ "text": "Hi", "durationMs": 1000, "background": { "type": "none" } }));
+        check(&mut spec).unwrap();
+        assert_eq!(spec.format.as_deref(), Some("webm"));
+    }
+
+    #[test]
+    fn a_transparent_mp4_is_refused() {
+        let mut spec = spec_from(serde_json::json!(
+            { "text": "Hi", "durationMs": 1000, "background": { "type": "none" }, "format": "mp4" }
+        ));
+        assert!(check(&mut spec).is_err());
+    }
+
+    #[test]
+    fn picture_and_video_backgrounds_are_refused() {
+        for kind in ["image", "video"] {
+            let body = serde_json::json!({ "text": "Hi", "durationMs": 1000, "background": { "type": kind, "id": "x" } });
+            assert!(serde_json::from_value::<Spec>(body).is_err());
+        }
+    }
+
+    #[test]
+    fn a_figure_must_stand_on_a_character() {
+        for (index, allowed) in [(2, false), (1, true)] {
+            let mut spec = spec_from(serde_json::json!(
+                { "text": "Go up", "durationMs": 1000, "figures": [{ "letterIndex": index, "move": "clap" }] }
+            ));
+            assert_eq!(check(&mut spec).is_ok(), allowed);
+        }
     }
 
     #[test]

@@ -4,35 +4,12 @@ use crate::scene::geom::Pt;
 use crate::scene::layout::{STROKE_WIDTH, scene_frame};
 use crate::scene::stick::sticker_frame;
 use crate::spec::{Background, Spec, parse_color, segment_spec};
-use std::io::{Read, Write};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use tiny_skia::{Color, FillRule, IntSize, LineCap, LineJoin, Paint, PathBuilder, Pixmap, PixmapPaint, Stroke, Transform};
+use tiny_skia::{Color, FillRule, LineCap, LineJoin, Paint, PathBuilder, Pixmap, PixmapPaint, Stroke, Transform};
 
 pub const FPS: i64 = 15;
-
-/// Where the background comes from, resolved from the spec's uploads before rendering.
-#[derive(Clone, Debug)]
-pub enum Behind {
-    /// A solid colour; the style colour when the spec has no background field.
-    Colour(String),
-    /// Nothing behind the text; the output keeps alpha.
-    Transparent,
-    Picture(PathBuf),
-    Video(PathBuf),
-}
-
-impl Behind {
-    pub fn from_spec(spec: &Spec, upload_path: impl Fn(&str) -> Option<PathBuf>) -> Result<Behind, String> {
-        Ok(match &spec.background {
-            None => Behind::Colour(spec.style.background.clone()),
-            Some(Background::Color { value }) => Behind::Colour(value.clone()),
-            Some(Background::None) => Behind::Transparent,
-            Some(Background::Image { id }) => Behind::Picture(upload_path(id).ok_or("the background picture is missing")?),
-            Some(Background::Video { id }) => Behind::Video(upload_path(id).ok_or("the background video is missing")?),
-        })
-    }
-}
 
 /// Canvas size in pixels for the export sizes the app offers.
 pub fn dimensions(size: Option<&str>) -> (u32, u32) {
@@ -52,132 +29,49 @@ fn frame_time(index: i64) -> i64 {
 }
 
 /// Renders a job in a worker thread, because drawing is CPU-heavy.
-pub async fn render(spec: Spec, output: PathBuf, behind: Behind) -> Result<(), String> {
-    tokio::task::spawn_blocking(move || render_blocking(&spec, &output, &behind))
+pub async fn render(spec: Spec, output: PathBuf) -> Result<(), String> {
+    tokio::task::spawn_blocking(move || render_blocking(&spec, &output))
         .await
         .map_err(|e| format!("render task stopped: {e}"))?
 }
 
-/// Width and height of a video, rounded down to even numbers, and its length.
-pub struct VideoInfo {
-    pub width: u32,
-    pub height: u32,
-    pub duration_ms: i64,
+/// The solid colour behind the text, or None when the output keeps its alpha.
+fn background_of(spec: &Spec) -> Option<&str> {
+    match &spec.background {
+        None => Some(&spec.style.background),
+        Some(Background::Color { value }) => Some(value),
+        Some(Background::None) => None,
+    }
 }
 
-pub fn probe(path: &Path) -> Result<VideoInfo, String> {
-    let output = Command::new("ffprobe")
-        .args(["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height:format=duration", "-of", "json"])
-        .arg(path)
-        .output()
-        .map_err(|e| format!("cannot run ffprobe: {e}"))?;
-    let value: serde_json::Value = serde_json::from_slice(&output.stdout).map_err(|_| "the background video cannot be read")?;
-    let width = value["streams"][0]["width"].as_u64().ok_or("the background video has no picture")? as u32;
-    let height = value["streams"][0]["height"].as_u64().ok_or("the background video has no picture")? as u32;
-    let seconds: f64 = value["format"]["duration"]
-        .as_str()
-        .and_then(|d| d.parse().ok())
-        .ok_or("the background video has no length")?;
-    Ok(VideoInfo { width: width & !1, height: height & !1, duration_ms: (seconds * 1000.0).round() as i64 })
-}
-
-fn render_blocking(spec: &Spec, output: &Path, behind: &Behind) -> Result<(), String> {
-    let transparent = matches!(behind, Behind::Transparent);
-    let flat_colour = matches!(behind, Behind::Colour(_));
-    let (width, height, duration_ms) = match behind {
-        Behind::Video(path) => {
-            let info = probe(path)?;
-            (info.width, info.height, if spec.duration_ms > 0 { spec.duration_ms.min(info.duration_ms) } else { info.duration_ms })
+fn render_blocking(spec: &Spec, output: &Path) -> Result<(), String> {
+    let (width, height) = dimensions(spec.size.as_deref());
+    let canvas = match background_of(spec) {
+        Some(hex) => {
+            let (r, g, b) = parse_color(hex)?;
+            let mut pixmap = Pixmap::new(width, height).ok_or("the canvas size is not allowed")?;
+            pixmap.fill(Color::from_rgba8(r, g, b, 255));
+            Some(pixmap)
         }
-        _ => {
-            let (w, h) = dimensions(spec.size.as_deref());
-            (w, h, spec.duration_ms)
-        }
+        None => None,
     };
-    let frames = frame_count(duration_ms);
     let format = spec.format.as_deref().unwrap_or("mp4");
-    let mut frame_source = FrameSource::new(behind, width, height)?;
-    let mut encoder = Encoder::start(format, output, width, height, transparent, flat_colour)?;
-    for index in 0..frames {
+    let mut encoder = Encoder::start(format, output, width, height, canvas.is_none())?;
+    for index in 0..frame_count(spec.duration_ms) {
         let time = frame_time(index);
         let mut layer = Pixmap::new(width, height).ok_or("the canvas size is not allowed")?;
         draw_text_layer(spec, time, width, height, &mut layer)?;
-        let pixels = match frame_source.next(width, height)? {
+        let pixels = match &canvas {
             None => demultiply(layer.data()),
-            Some(mut canvas) => {
-                canvas.draw_pixmap(0, 0, layer.as_ref(), &PixmapPaint::default(), Transform::identity(), None);
-                canvas.data().to_vec()
+            Some(canvas) => {
+                let mut frame = canvas.clone();
+                frame.draw_pixmap(0, 0, layer.as_ref(), &PixmapPaint::default(), Transform::identity(), None);
+                frame.data().to_vec()
             }
         };
         encoder.write(&pixels)?;
     }
     encoder.finish()
-}
-
-/// The background of each frame.
-enum FrameSource {
-    /// A fixed picture (solid colour or uploaded picture), or nothing when transparent.
-    Still(Option<Pixmap>),
-    /// The frames of an uploaded video, read through ffmpeg.
-    Video { child: Child, last: Option<Pixmap>, frame_bytes: usize },
-}
-
-impl FrameSource {
-    fn new(behind: &Behind, width: u32, height: u32) -> Result<FrameSource, String> {
-        Ok(match behind {
-            Behind::Transparent => FrameSource::Still(None),
-            Behind::Colour(hex) => {
-                let (r, g, b) = parse_color(hex)?;
-                let mut pixmap = Pixmap::new(width, height).ok_or("the canvas size is not allowed")?;
-                pixmap.fill(Color::from_rgba8(r, g, b, 255));
-                FrameSource::Still(Some(pixmap))
-            }
-            Behind::Picture(path) => FrameSource::Still(Some(cover_picture(path, width, height)?)),
-            Behind::Video(path) => {
-                let child = Command::new("ffmpeg")
-                    .args(["-loglevel", "error", "-i"])
-                    .arg(path)
-                    .args(["-an", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", &format!("{width}x{height}"), "-r", &FPS.to_string(), "pipe:1"])
-                    .stdin(Stdio::null())
-                    .stdout(Stdio::piped())
-                    .stderr(Stdio::null())
-                    .spawn()
-                    .map_err(|e| format!("cannot start ffmpeg to read the background video: {e}"))?;
-                FrameSource::Video { child, last: None, frame_bytes: (width * height * 4) as usize }
-            }
-        })
-    }
-
-    /// The background for the next frame, or None when the background is transparent.
-    fn next(&mut self, width: u32, height: u32) -> Result<Option<Pixmap>, String> {
-        match self {
-            FrameSource::Still(pixmap) => Ok(pixmap.clone()),
-            FrameSource::Video { child, last, frame_bytes } => {
-                let mut buffer = vec![0u8; *frame_bytes];
-                let stdout = child.stdout.as_mut().ok_or("the background video is not open")?;
-                // Past the end of the video, the last frame stays up.
-                match stdout.read_exact(&mut buffer) {
-                    Ok(()) => *last = Some(Pixmap::from_vec(buffer, IntSize::from_wh(width, height).ok_or("bad size")?).ok_or("bad frame")?),
-                    Err(_) => {}
-                }
-                last.clone().map(Some).ok_or_else(|| "the background video has no frames".to_string())
-            }
-        }
-    }
-}
-
-/// An uploaded picture scaled to cover the frame, centred, as premultiplied pixels.
-fn cover_picture(path: &Path, width: u32, height: u32) -> Result<Pixmap, String> {
-    let picture = image::open(path).map_err(|e| format!("the background picture cannot be read: {e}"))?;
-    let rgba = picture.resize_to_fill(width, height, image::imageops::FilterType::Triangle).to_rgba8();
-    let mut data = rgba.into_raw();
-    for px in data.chunks_exact_mut(4) {
-        let a = px[3] as u32;
-        for c in &mut px[0..3] {
-            *c = ((*c as u32 * a + 127) / 255) as u8;
-        }
-    }
-    Pixmap::from_vec(data, IntSize::from_wh(width, height).ok_or("bad size")?).ok_or_else(|| "bad picture".into())
 }
 
 /// Premultiplied pixels to straight alpha, which is what ffmpeg and the gif crate expect.
@@ -235,14 +129,7 @@ struct Encoder {
 }
 
 impl Encoder {
-    fn start(
-        format: &str,
-        output: &Path,
-        width: u32,
-        height: u32,
-        transparent: bool,
-        flat_colour: bool,
-    ) -> Result<Encoder, String> {
+    fn start(format: &str, output: &Path, width: u32, height: u32, transparent: bool) -> Result<Encoder, String> {
         let mut command = Command::new("ffmpeg");
         command
             .args(["-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba"])
@@ -266,10 +153,7 @@ impl Encoder {
                 "-pix_fmt", pixel_format,
             ]);
         } else {
-            command.args(["-c:v", "libx264", "-preset", "slow", "-crf", "24"]);
-            if flat_colour {
-                command.args(["-tune", "animation"]);
-            }
+            command.args(["-c:v", "libx264", "-preset", "slow", "-crf", "24", "-tune", "animation"]);
             command.args(["-pix_fmt", "yuv420p", "-movflags", "+faststart"]);
         }
         let child = command

@@ -73,13 +73,11 @@ pub fn openapi() -> Value {
                 },
                 "Background": {
                     "type": "object",
-                    "description": "What is behind the text. Omit for white. For image or video, send either id (from POST /uploads) or data (base64 data URL, e.g. data:image/png;base64,...).",
+                    "description": "What is behind the text. Omit for white. Use type none for a see-through overlay.",
                     "required": ["type"],
                     "properties": {
-                        "type": { "type": "string", "enum": ["color", "none", "image", "video"] },
-                        "value": { "type": "string", "description": "#RRGGBB, for type color." },
-                        "id": { "type": "string", "format": "uuid", "description": "Upload id, for type image or video." },
-                        "data": { "type": "string", "description": "Base64 data URL of the picture or video, for type image or video. Alternative to id." }
+                        "type": { "type": "string", "enum": ["color", "none"] },
+                        "value": { "type": "string", "description": "#RRGGBB, for type color." }
                     }
                 },
                 "Segment": {
@@ -138,7 +136,7 @@ pub fn openapi() -> Value {
                     "properties": {
                         "text": { "type": "string" },
                         "acts": { "type": "array", "items": { "$ref": "#/components/schemas/Act" } },
-                        "durationMs": { "type": "integer", "minimum": 0, "maximum": 100000, "description": "Clip length. Optional with a video background or a timeline." },
+                        "durationMs": { "type": "integer", "minimum": 0, "maximum": 100000, "description": "Clip length. Optional with a timeline." },
                         "background": { "$ref": "#/components/schemas/Background" },
                         "timeline": { "type": "array", "items": { "$ref": "#/components/schemas/Segment" } },
                         "style": text_style,
@@ -147,7 +145,7 @@ pub fn openapi() -> Value {
                         "stickers": { "type": "array", "maxItems": 5, "items": { "$ref": "#/components/schemas/Sticker" } },
                         "figures": { "type": "array", "items": { "$ref": "#/components/schemas/Figure" } },
                         "size": { "type": "string", "enum": ["square", "portrait", "landscape"], "default": "square", "description": "square 720x720, portrait 720x1280, landscape 1280x720." },
-                        "format": { "type": "string", "enum": ["mp4", "gif", "webm"], "default": "mp4" }
+                        "format": { "type": "string", "enum": ["mp4", "gif", "webm"], "description": "Defaults to webm when background is none, otherwise mp4." }
                     }
                 },
                 "Job": {
@@ -162,18 +160,6 @@ pub fn openapi() -> Value {
             }
         },
         "paths": {
-            "/uploads": {
-                "post": secured(json!({
-                    "summary": "Upload a background picture or video (multipart form, field file)",
-                    "requestBody": { "required": true, "content": { "multipart/form-data": { "schema": { "type": "object", "properties": { "file": { "type": "string", "format": "binary" } } } } } },
-                    "responses": {
-                        "201": { "description": "Stored. Use the id as background.id.", "content": { "application/json": { "schema": { "type": "object", "properties": { "id": { "type": "string" }, "kind": { "type": "string", "enum": ["image", "video"] } } } } } },
-                        "400": error_response("No file in the form"),
-                        "413": error_response("The file is too large"),
-                        "415": error_response("The file is not a PNG, JPEG, WebP, MP4 or WebM")
-                    }
-                }))
-            },
             "/catalogue": {
                 "get": json!({
                     "summary": "Everything a client needs: every animation (with index, id and description), characters, stick-man moves and how to use them",
@@ -204,7 +190,7 @@ pub fn openapi() -> Value {
             },
             "/jobs/{id}/video": {
                 "get": secured(json!({
-                    "summary": "Download the finished MP4 or GIF",
+                    "summary": "Download the finished MP4, GIF or WebM",
                     "parameters": [
                         { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
                         { "name": "result", "in": "query", "required": false, "schema": { "type": "string", "enum": ["content", "url"], "default": "content" }, "description": "url returns JSON {\"url\": ...} with a public link instead of the file." }
@@ -225,9 +211,9 @@ pub fn openapi() -> Value {
 pub fn llms_txt() -> &'static str {
     r##"# Text Animation API
 
-Turns text into an animated video: MP4, GIF or WebM. Text can be drawn on a solid colour, a transparent
-background (WebM with alpha, for overlays), your own picture, or your own video. Video output can be timed
-by second with a timeline.
+Turns text into an animated video: MP4, GIF or WebM. The video holds only the text (and any stick-men), on a
+solid colour or a transparent background (WebM with alpha, for overlays). Lay it over your own pictures or
+footage yourself. Video output can be timed by second with a timeline.
 
 ## How to use it
 1. GET /catalogue (no key needed; publicly cacheable). It lists every animation with its index, id and description,
@@ -247,21 +233,19 @@ Every endpoint except /catalogue, /llms.txt, /openapi.json, /, and the public fi
   cannot draw are refused (see catalogue characters). No length limit.
 - acts: [{"letterIndex": n, "animationIndex": i}] or [{"letterIndex": n, "animationId": "jump"}].
   letterIndex counts from 0 over the joined text, spaces included.
-- durationMs: clip length in milliseconds, 1 to 100000. Optional with a video background (the video's length
-  is used) and with a timeline (the last entry's end is used).
+- durationMs: clip length in milliseconds, 1 to 100000. Optional with a timeline (the last entry's end is used).
 - style: sizeFraction (0.01 to 1), color and background ("#RRGGBB"), positionX and positionY (0 to 1), zoom (0.3 to 2.5).
 - background (optional; without it the background is white):
   - {"type": "color", "value": "#FAFAFA"}
-  - {"type": "none"}: transparent. Needs format "webm". Use this for an overlay.
-  - {"type": "image", "id": "<upload id>"}: a picture from POST /uploads, scaled to cover the frame.
-    Or send the picture inline: {"type": "image", "data": "data:image/png;base64,<...>"}.
-  - {"type": "video", "id": "<upload id>"}: a video from POST /uploads. Its length and size are used. Max 100 seconds.
-    Or send it inline: {"type": "video", "data": "data:video/mp4;base64,<...>"}.
+  - {"type": "none"}: transparent. The format is then "webm". Use this for an overlay.
 - timeline (optional): [{"fromMs": 0, "toMs": 2000, "text": "...", "acts": [...]}]. Each entry shows its text
   only between fromMs and toMs. Entries must not overlap, and must end within durationMs.
-- stickers (up to 5) and figures: stick-man figures. See the catalogue for stickManMoves.
-- size: "square" (720x720), "portrait" (720x1280) or "landscape" (1280x720). Ignored for a video background. MP4/WebM/GIF outputs are compressed efficiently without downscaling.
-- format: "mp4" (default), "gif" or "webm". A transparent background needs "webm". GIF cannot be transparent.
+- figures: [{"letterIndex": n, "move": "clap"}], a stick-man in place of that character of a word. With
+  "animation": "<animation id>" it plays a letter animation instead of the move. Never a space.
+- stickers (up to 5): stick-men anywhere on the canvas. See the catalogue for stickManMoves.
+- size: "square" (720x720), "portrait" (720x1280) or "landscape" (1280x720). MP4/WebM/GIF outputs are compressed efficiently without downscaling.
+- format: "mp4", "gif" or "webm". The default is "webm" for a transparent background and "mp4" otherwise.
+  MP4 and GIF cannot be transparent.
 
 ## Bandwidth & caching
 - Text and JSON endpoints (/, /openapi.json, /catalogue, /llms.txt) support Accept-Encoding: gzip and ETag / If-None-Match (304 Not Modified).
@@ -270,10 +254,6 @@ Every endpoint except /catalogue, /llms.txt, /openapi.json, /, and the public fi
 ## Overlay notes
 A WebM made with background none keeps its alpha channel. Players and browsers that support VP9 alpha show it
 transparent. Tools that decode with the default VP9 decoder may drop the alpha: with ffmpeg, add -c:v libvpx-vp9 before -i.
-
-## Uploads
-POST /uploads as multipart/form-data with the file in a form field. Pictures: PNG, JPEG or WebP, up to 10 MB.
-Videos: MP4 or WebM, up to 100 MB. Returns {"id", "kind"}. Uploads are deleted after 24 hours.
 
 ## Example: text overlay on a transparent background
 {
@@ -284,21 +264,19 @@ Videos: MP4 or WebM, up to 100 MB. Returns {"id", "kind"}. Uploads are deleted a
   "format": "webm"
 }
 
-## Example: timed text over an uploaded video
+## Example: timed text overlay
 {
-  "text": "",
-  "durationMs": 0,
+  "durationMs": 4000,
   "timeline": [
     {"fromMs": 0, "toMs": 2000, "text": "I love Nepal", "acts": [{"letterIndex": 0, "animationIndex": 19}]},
     {"fromMs": 2000, "toMs": 4000, "text": "Thank you", "acts": []}
   ],
-  "background": {"type": "video", "id": "<upload id>"},
-  "format": "mp4"
+  "background": {"type": "none"}
 }
 
 ## Errors
 Errors are JSON {"error": "..."}. 400 means the spec breaks a rule (the message says which), 401 means the key
-is missing or wrong, 404 means no such job or file, 406 means the Accept header does not allow the file, 409
-means the video is not ready, 413 or 415 mean the upload is too large or the wrong type.
+is missing or wrong, 404 means no such job or file, 406 means the Accept header does not allow the file, and
+409 means the video is not ready.
 "##
 }

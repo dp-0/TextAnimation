@@ -6,7 +6,6 @@ use std::path::PathBuf;
 #[derive(Clone)]
 pub struct Store {
     dir: PathBuf,
-    uploads: PathBuf,
 }
 
 /// Files older than this are deleted.
@@ -17,43 +16,35 @@ pub struct Job {
     pub id: String,
     /// queued, running, done or failed
     pub status: String,
-    /// mp4 or gif
+    /// mp4, gif or webm
     pub format: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
 }
 
 impl Store {
-    /// `data_dir` holds `jobs/` and `uploads/`.
+    /// `data_dir` holds `jobs/`.
     pub fn new(data_dir: PathBuf) -> std::io::Result<Self> {
         let dir = data_dir.join("jobs");
-        let uploads = data_dir.join("uploads");
         std::fs::create_dir_all(&dir)?;
-        std::fs::create_dir_all(&uploads)?;
-        Ok(Store { dir, uploads })
+        Ok(Store { dir })
     }
 
-    pub fn uploads_dir(&self) -> &PathBuf {
-        &self.uploads
-    }
-
-    /// Deletes jobs and uploads older than KEEP_FOR.
+    /// Deletes jobs older than KEEP_FOR.
     pub fn sweep(&self) {
-        for dir in [&self.dir, &self.uploads] {
-            let Ok(entries) = std::fs::read_dir(dir) else {
-                continue;
-            };
-            for entry in entries.flatten() {
-                let old = entry
-                    .metadata()
-                    .and_then(|m| m.modified())
-                    .ok()
-                    .and_then(|t| t.elapsed().ok())
-                    .map(|age| age > KEEP_FOR)
-                    .unwrap_or(false);
-                if old {
-                    let _ = std::fs::remove_file(entry.path());
-                }
+        let Ok(entries) = std::fs::read_dir(&self.dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let old = entry
+                .metadata()
+                .and_then(|m| m.modified())
+                .ok()
+                .and_then(|t| t.elapsed().ok())
+                .map(|age| age > KEEP_FOR)
+                .unwrap_or(false);
+            if old {
+                let _ = std::fs::remove_file(entry.path());
             }
         }
     }
@@ -114,14 +105,7 @@ pub async fn run(store: &Store, id: &str) {
     let _ = store.save(&job);
 
     let result = match store.spec(id) {
-        Some(spec) => {
-            let uploads = store.uploads_dir().clone();
-            let behind = crate::render::Behind::from_spec(&spec, |upload| find_upload(&uploads, upload));
-            match behind {
-                Ok(behind) => crate::render::render(spec, store.video_path(id, &job.format), behind).await,
-                Err(message) => Err(message),
-            }
-        }
+        Some(spec) => crate::render::render(spec, store.video_path(id, &job.format)).await,
         None => Err("the saved spec is missing".to_string()),
     };
     match result {
@@ -132,18 +116,6 @@ pub async fn run(store: &Store, id: &str) {
         }
     }
     let _ = store.save(&job);
-}
-
-/// The file of an upload by its id, whatever its extension is.
-pub fn find_upload(dir: &PathBuf, id: &str) -> Option<PathBuf> {
-    if uuid::Uuid::parse_str(id).is_err() {
-        return None;
-    }
-    std::fs::read_dir(dir)
-        .ok()?
-        .flatten()
-        .map(|entry| entry.path())
-        .find(|path| path.file_stem().and_then(|s| s.to_str()) == Some(id))
 }
 
 /// The file extension for a format.
